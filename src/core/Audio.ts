@@ -119,6 +119,63 @@ export class SoundScape {
     lp.connect(g).connect(this.master);
   }
 
+  /** Purr: low noise chopped ~26 times a second (that's roughly how cats do it). */
+  purr(seconds = 2.5) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, seconds + 0.2);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+    const chop = ctx.createGain();
+    chop.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 26;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.5;
+    lfo.connect(depth).connect(chop.gain);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.55, t + 0.3);
+    env.gain.setValueAtTime(0.55, t + seconds - 0.5);
+    env.gain.linearRampToValueAtTime(0, t + seconds);
+    src.connect(lp).connect(chop).connect(env).connect(this.master);
+    src.start(t);
+    lfo.start(t);
+    src.stop(t + seconds + 0.1);
+    lfo.stop(t + seconds + 0.1);
+  }
+
+  /** Meow: a sawtooth that glides up then down, through a sweeping vowel formant ("mi-aow"). */
+  meow() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const d = 0.55 + Math.random() * 0.3;
+    const f0 = 480 + Math.random() * 160;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * 0.8, t);
+    o.frequency.linearRampToValueAtTime(f0 * 1.25, t + d * 0.35);
+    o.frequency.linearRampToValueAtTime(f0 * 0.7, t + d);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 4;
+    bp.frequency.setValueAtTime(700, t); // "m-i"
+    bp.frequency.linearRampToValueAtTime(1700, t + d * 0.4); // "a"
+    bp.frequency.linearRampToValueAtTime(800, t + d); // "ow"
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.18, t + 0.06);
+    env.gain.setValueAtTime(0.18, t + d * 0.7);
+    env.gain.linearRampToValueAtTime(0, t + d);
+    o.connect(bp).connect(env).connect(this.master);
+    o.start(t);
+    o.stop(t + d + 0.05);
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.7, this.ctx.currentTime, 0.1);

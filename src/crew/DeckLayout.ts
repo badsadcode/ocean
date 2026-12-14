@@ -146,6 +146,46 @@ export function deckLayout(t: BoatType): DeckLayout {
       spawn: { x: 0, z: cz - wl / 2 - 1.2 },
     };
   }
+  // Step-away spot: aft of the helm, clear of obstacles and of other machines'
+  // reach (so standing up doesn't immediately offer the bilge pump).
+  const sz = layout.spawn.z;
+  // Small decks are crowded: settle for merely unobstructed if nothing better fits.
+  const xs = [0, 0.9, -0.9, 0.5, -0.5, 1.4, -1.4].filter((x) => deckFree(layout, x, sz, 0.35));
+  const calm = xs.find((x) => layout.stations.every((s) => s.id === 'helm' || Math.hypot(s.x - x, s.z - sz) > s.r + 0.1));
+  const sx = calm ?? xs[0];
+  if (sx !== undefined) layout.spawn = { x: sx, z: sz };
   cache.set(t.id, layout);
   return layout;
+}
+
+/**
+ * Push a walker (boat-local x/z, velocity vx/vz) out of every deck obstacle,
+ * the bow/stern limits and the rails. Shared by the skipper and the ship's cat
+ * so everything on deck agrees about where the walls are.
+ * @returns which rail the walker is pinned against: +1 port, −1 starboard, 0 none.
+ */
+export function collideDeck(lay: DeckLayout, p: { x: number; z: number }, v: { x: number; y: number }, radius: number): number {
+  for (const b of lay.boxes) {
+    const x0 = b.x0 - radius, x1 = b.x1 + radius, z0 = b.z0 - radius, z1 = b.z1 + radius;
+    if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) {
+      const pen = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z];
+      const m = Math.min(...pen);
+      if (m === pen[0]) { p.x = x0; v.x = Math.min(0, v.x); }
+      else if (m === pen[1]) { p.x = x1; v.x = Math.max(0, v.x); }
+      else if (m === pen[2]) { p.z = z0; v.y = Math.min(0, v.y); }
+      else { p.z = z1; v.y = Math.max(0, v.y); }
+    }
+  }
+  if (p.z < lay.zMin) { p.z = lay.zMin; v.y = Math.max(0, v.y); }
+  if (p.z > lay.zMax) { p.z = lay.zMax; v.y = Math.min(0, v.y); }
+  const hw = lay.halfWidthAt(p.z);
+  if (p.x > hw) { p.x = hw; v.x = Math.min(0, v.x); return 1; }
+  if (p.x < -hw) { p.x = -hw; v.x = Math.max(0, v.x); return -1; }
+  return 0;
+}
+
+/** Is a deck point clear of obstacles (with a margin) and inside the rails? */
+export function deckFree(lay: DeckLayout, x: number, z: number, margin: number) {
+  if (z < lay.zMin || z > lay.zMax || Math.abs(x) > lay.halfWidthAt(z) - margin) return false;
+  return !lay.boxes.some((b) => x > b.x0 - margin && x < b.x1 + margin && z > b.z0 - margin && z < b.z1 + margin);
 }

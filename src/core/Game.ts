@@ -29,6 +29,7 @@ import { PortMenu } from '../ui/PortMenu';
 import { MapView } from '../ui/MapView';
 import { SoundScape } from './Audio';
 import { Crew } from '../crew/Crew';
+import { CAT_LUCK, ShipCat } from '../crew/ShipCat';
 
 /** Game seconds per real second. A full day lasts 48 real minutes. */
 export const TIME_SCALE = 30;
@@ -75,6 +76,7 @@ export class Game {
   readonly mapView: MapView;
   readonly sound = new SoundScape();
   readonly crew: Crew;
+  readonly cat: ShipCat;
   private sinkTime = 0;
 
   private last = performance.now();
@@ -115,6 +117,7 @@ export class Game {
     this.portMenu = new PortMenu(this);
     this.mapView = new MapView(this);
     this.crew = new Crew(this);
+    this.cat = new ShipCat(this);
 
     if (!this.load()) {
       this.spawnBoat();
@@ -345,6 +348,8 @@ export class Game {
     this.boatMesh.group.quaternion.copy(this.boat.body.quaternion);
     this.crew.update(dt);
     this.crew.work(dt, hours);
+    this.cat.update(dt, hours);
+    this.fishing.luck = this.cat.lucky ? CAT_LUCK : 1;
     const tr = this.fishing.trawl;
     this.boatMesh.update(dt, {
       rudder: this.boat.rudder,

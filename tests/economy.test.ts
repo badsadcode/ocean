@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { BOATS } from '../src/boat/BoatTypes';
+import { deckLayout, collideDeck, deckFree } from '../src/crew/DeckLayout';
 import { World } from '../src/world/WorldData';
 import { Economy, freshnessValue } from '../src/economy/Market';
 import { Player } from '../src/economy/Player';
@@ -147,5 +149,26 @@ describe('Trawling', () => {
     const msgs = f.update(1 / 60, 0, 1, { x: 0, z: 0, speed: 3, hour: 12, depth: 5 });
     expect(msgs.join()).toMatch(/snagged/);
     expect(p.damage).toBeGreaterThan(0);
+  });
+});
+
+describe('deck collision', () => {
+  it('keeps walkers out of the wheelhouse walls and inside the rails', () => {
+    for (const t of BOATS) {
+      const lay = deckLayout(t);
+      expect(deckFree(lay, lay.spawn.x, lay.spawn.z, 0.25)).toBe(true);
+      const p = { x: 50, z: 0 }, v = { x: 3, y: 0 };
+      expect(collideDeck(lay, p, v, 0.25)).toBe(1);
+      expect(p.x).toBeCloseTo(lay.halfWidthAt(0));
+      expect(v.x).toBe(0);
+      for (const b of lay.boxes) {
+        // Obstacles flush against the rail (gantry legs) can't be walked into from outside.
+        if (Math.max(Math.abs(b.x0), Math.abs(b.x1)) + 0.25 > lay.halfWidthAt((b.z0 + b.z1) / 2)) continue;
+        const q = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }, w = { x: 0, y: 0 };
+        collideDeck(lay, q, w, 0.25);
+        const inside = q.x > b.x0 && q.x < b.x1 && q.z > b.z0 && q.z < b.z1;
+        expect(inside).toBe(false);
+      }
+    }
   });
 });

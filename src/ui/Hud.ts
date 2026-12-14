@@ -173,6 +173,7 @@ export class Hud {
     if (rod.state === 'bite') status.push('BITE! — SPACE');
     if (g.crew.mode === 'walk') status.push(g.crew.firstPerson ? 'ON DECK (1st person)' : 'ON DECK');
     if (g.crew.mode === 'overboard') status.push('MAN OVERBOARD');
+    if (g.cat.lucky) status.push(`${g.cat.name.toUpperCase()}'S LUCK`);
     if (g.fishing.trawl.state === 'shooting' || g.fishing.trawl.state === 'hauling') status.push(`WINCH ${Math.round(g.fishing.trawl.progress * 100)}%`);
     if (p.bilge > g.boat.maxDisplacement * 0.03) status.push(`FLOODING ${Math.round(p.bilge)} kg`);
     else if (p.damage > 25) status.push('LEAKING');

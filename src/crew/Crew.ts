@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { clamp, wrapAngle } from '../core/math';
 import type { Game } from '../core/Game';
 import { Character, type Pose } from './Character';
-import type { Station, StationId } from './DeckLayout';
+import { collideDeck, type Station, type StationId } from './DeckLayout';
 import { HAUL_RANGE } from '../fishing/Fishing';
 
 export type CrewMode = 'helm' | 'walk' | 'overboard';
@@ -31,6 +31,8 @@ export class Crew {
   facing = 0;
   readonly world = new THREE.Vector3();
   near: Station | null = null;
+  /** Close enough to the ship's cat that E pets it. */
+  petting = false;
   /** Station being operated with E held (pump/gutting). */
   using: StationId | null = null;
   light = false;
@@ -100,6 +102,7 @@ export class Crew {
       this.facing = 0;
       this.pose = 'helm';
       this.near = null;
+      this.petting = false;
     } else if (this.mode === 'walk') {
       this.updateWalk(dt, qInv);
     } else {
@@ -162,24 +165,7 @@ export class Crew {
     // --- move + collide ------------------------------------------------------------------
     this.local.x += this.vel.x * dt;
     this.local.z += this.vel.y * dt;
-    for (const b of lay.boxes) {
-      const x0 = b.x0 - RADIUS, x1 = b.x1 + RADIUS, z0 = b.z0 - RADIUS, z1 = b.z1 + RADIUS;
-      const p = this.local;
-      if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) {
-        const pen = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z];
-        const m = Math.min(...pen);
-        if (m === pen[0]) { p.x = x0; this.vel.x = Math.min(0, this.vel.x); }
-        else if (m === pen[1]) { p.x = x1; this.vel.x = Math.max(0, this.vel.x); }
-        else if (m === pen[2]) { p.z = z0; this.vel.y = Math.min(0, this.vel.y); }
-        else { p.z = z1; this.vel.y = Math.max(0, this.vel.y); }
-      }
-    }
-    if (this.local.z < lay.zMin) { this.local.z = lay.zMin; this.vel.y = Math.max(0, this.vel.y); }
-    if (this.local.z > lay.zMax) { this.local.z = lay.zMax; this.vel.y = Math.min(0, this.vel.y); }
-    const hw = lay.halfWidthAt(this.local.z);
-    let atRail = 0;
-    if (this.local.x > hw) { this.local.x = hw; this.vel.x = Math.min(0, this.vel.x); atRail = 1; }
-    if (this.local.x < -hw) { this.local.x = -hw; this.vel.x = Math.max(0, this.vel.x); atRail = -1; }
+    const atRail = collideDeck(lay, this.local, this.vel, RADIUS);
 
     // Pinned against the rail by a big roll? Small boats, low rails, bad luck…
     if (atRail !== 0) {
@@ -202,7 +188,11 @@ export class Crew {
       if (d < s.r && d < bd) { bd = d; this.near = s; }
     }
     if (this.using && (!this.near || this.near.id !== this.using || !inp.isDown('e'))) this.using = null;
-    if (this.near && inp.wasPressed('e')) this.interact(this.near);
+    // The cat wins over a machine if it's the closer of the two.
+    const cat = g.cat;
+    this.petting = cat.canPet(this.local) && (!this.near || Math.hypot(cat.local.x - this.local.x, cat.local.z - this.local.z) < bd);
+    if (this.petting && !busy && inp.wasPressed('e')) g.hud.toast(cat.pet());
+    else if (this.near && inp.wasPressed('e')) this.interact(this.near);
     if (this.using && this.near) this.facing += wrapAngle(this.near.facing - this.facing) * (1 - Math.exp(-dt * 8));
   }
 
@@ -285,6 +275,7 @@ export class Crew {
     }
     this.pose = 'swim';
     this.near = null;
+    this.petting = false;
 
     const ladder = this.ladderWorld();
     const d = Math.hypot(ladder.x - this.world.x, ladder.z - this.world.z);
@@ -326,6 +317,7 @@ export class Crew {
       return d < 3 ? '<kbd>E</kbd> Climb the ladder' : `Swim to the stern ladder: ${d.toFixed(0)} m · ${left.toFixed(0)} s of warmth left`;
     }
     if (this.mode !== 'walk') return null;
+    if (this.petting && !this.using) return `<kbd>E</kbd> Pet ${g.cat.name}${g.cat.asleep ? ' (asleep)' : ''}`;
     const s = this.near;
     if (!s) return null;
     switch (s.id) {
