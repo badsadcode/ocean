@@ -98,6 +98,11 @@ export class Boat {
     this.updateMass();
   }
 
+  /** Mass of water the hull displaces when submerged to the deck, kg. */
+  get maxDisplacement() {
+    return this.columns.reduce((a, c) => a + c.area * c.height * 0.82, 0) * WATER_DENSITY;
+  }
+
   get totalMass() {
     return this.type.mass + this.payload;
   }

@@ -30,6 +30,8 @@ export const commodityById = (id: string) => COMMODITIES.find((c) => c.id === id
 
 const SIZE_FISH_CAP = { outpost: 350, village: 700, town: 1800, city: 4500 } as const;
 const SIZE_GOODS_CAP = { outpost: 20, village: 45, town: 90, city: 180 } as const;
+/** Price multiplier for gutted & cleaned fish (more than makes up the 12% weight loss). */
+export const GUTTED_BONUS = 1.3;
 /** Bid/ask spread on commodities. */
 const SPREAD = 0.07;
 
@@ -93,16 +95,16 @@ export class Economy {
   }
 
   /** Revenue for selling `kg` (price slides as the market fills). Doesn't mutate. */
-  quoteFishSale(portId: string, speciesId: string, kg: number, freshness = 1): number {
+  quoteFishSale(portId: string, speciesId: string, kg: number, freshness = 1, gutted = false): number {
     const steps = Math.max(1, Math.ceil(kg / 25));
     const chunk = kg / steps;
     let total = 0;
     for (let i = 0; i < steps; i++) total += this.fishPrice(portId, speciesId, chunk * (i + 0.5)) * chunk;
-    return total * freshnessValue(freshness);
+    return total * freshnessValue(freshness) * (gutted ? GUTTED_BONUS : 1);
   }
 
-  sellFish(portId: string, speciesId: string, kg: number, freshness = 1): number {
-    const revenue = this.quoteFishSale(portId, speciesId, kg, freshness);
+  sellFish(portId: string, speciesId: string, kg: number, freshness = 1, gutted = false): number {
+    const revenue = this.quoteFishSale(portId, speciesId, kg, freshness, gutted);
     this.markets.get(portId)!.fishStock[speciesId] += kg;
     return revenue;
   }

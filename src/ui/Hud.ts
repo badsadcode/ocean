@@ -21,7 +21,9 @@ const HELP = `
 <tr><td><kbd>W</kbd>/<kbd>S</kbd></td><td>Throttle up / down (it stays where you leave it)</td></tr>
 <tr><td><kbd>A</kbd>/<kbd>D</kbd></td><td>Rudder port / starboard</td></tr>
 <tr><td><kbd>X</kbd></td><td>All stop</td></tr>
-<tr><td><kbd>E</kbd></td><td>Tie up at a nearby harbour (slow down first)</td></tr>
+<tr><td><kbd>E</kbd></td><td>At the helm: tie up at a harbour, or <b>stand up and walk the deck</b></td></tr>
+<tr><td colspan="2" class="dim">On deck: <kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> use winch, hauler, gutting table, bilge pump, searchlight, helm · <kbd>V</kbd> first person. Hold on in heavy seas!</td></tr>
+<tr><td><kbd>Q</kbd></td><td>Sound the horn (at the helm)</td></tr>
 <tr><td><kbd>F</kbd></td><td>Cast / reel in handline (boat stopped)</td></tr>
 <tr><td><kbd>Space</kbd></td><td>Strike on a bite, hold to reel. Let go when the line strains!</td></tr>
 <tr><td><kbd>N</kbd></td><td>Shoot / haul trawl net (Cutter+). Tow at 2.5–8 kn</td></tr>
@@ -36,7 +38,8 @@ const HELP = `
 </table>
 <p>Fish rots. Ice slows that down a lot. Every port pays differently, and prices
 drop when you (or the rival fleet) flood a market. Buy goods where they're made,
-sell where they're wanted. Gales are worth reading the forecast for.</p>
+sell where they're wanted. Gales are worth reading the forecast for. Gutted fish sells for 30% more.
+Hull damage lets water in: pump the bilge or she'll settle and sink.</p>
 <p class="dim">Press H to close.</p>`;
 
 export class Hud {
@@ -68,6 +71,7 @@ export class Hud {
           <label>Hold</label><div class="bar"><div class="fill hold"></div></div><span class="holdt"></span>
           <label>Ice</label><div class="bar"><div class="fill ice"></div></div><span class="icet"></span>
           <label>Hull</label><div class="bar"><div class="fill hull"></div></div><span class="hullt"></span>
+          <label>Bilge</label><div class="bar"><div class="fill bilge"></div></div><span class="bilget"></span>
         </div>
         <div class="status"></div>
       </div>
@@ -156,6 +160,9 @@ export class Hud {
     setBar('hold', p.holdUsed() / t.hold, `${p.fishKg().toFixed(0)} kg fish / ${t.hold}`);
     setBar('ice', Math.min(1, p.ice / Math.max(40, t.hold * 0.2)), `${p.ice.toFixed(0)} kg${p.fishKg() > 0 ? (this.iced ? ' ❄' : ' ⚠ warm') : ''}`);
     setBar('hull', 1 - p.damage / 100, `${(100 - p.damage).toFixed(0)}%`);
+    const bilgeFrac = p.bilge / Math.max(1, g.boat.maxDisplacement - g.boat.totalMass + p.bilge);
+    setBar('bilge', bilgeFrac, p.bilge < 1 ? 'dry' : `${p.bilge.toFixed(0)} kg`);
+    $(this.root, '.fill.bilge').classList.toggle('low', bilgeFrac > 0.3);
     $(this.root, '.fill.fuel').classList.toggle('low', p.fuel / t.fuelTank < 0.2);
     $(this.root, '.fill.hull').classList.toggle('low', p.damage > 50);
 
@@ -164,7 +171,11 @@ export class Hud {
     if (g.fishing.trawl.deployed) status.push(`NET ${g.fishing.netKg.toFixed(0)}/${g.fishing.netCapacity} kg`);
     if (rod.state === 'cast') status.push('LINE OUT');
     if (rod.state === 'bite') status.push('BITE! — SPACE');
-    if (p.damage > 50) status.push('TAKING ON WATER');
+    if (g.crew.mode === 'walk') status.push(g.crew.firstPerson ? 'ON DECK (1st person)' : 'ON DECK');
+    if (g.crew.mode === 'overboard') status.push('MAN OVERBOARD');
+    if (g.fishing.trawl.state === 'shooting' || g.fishing.trawl.state === 'hauling') status.push(`WINCH ${Math.round(g.fishing.trawl.progress * 100)}%`);
+    if (p.bilge > g.boat.maxDisplacement * 0.03) status.push(`FLOODING ${Math.round(p.bilge)} kg`);
+    else if (p.damage > 25) status.push('LEAKING');
     if (p.fuel <= 0) status.push('NO FUEL — R for tow');
     $(this.root, '.status').textContent = status.join(' · ');
 
@@ -184,7 +195,12 @@ export class Hud {
     // Contextual prompt
     let prompt = '';
     const port = g.dockable();
-    if (!g.docked && port) prompt = `<kbd>E</kbd> Tie up at ${port.name}`;
+    const crewPrompt = g.crew.prompt();
+    const atHelm = g.crew.mode === 'helm';
+    if (crewPrompt) prompt = crewPrompt;
+    else if (!atHelm && rod.state === 'bite') prompt = '<kbd>SPACE</kbd> STRIKE!';
+    else if (!atHelm) prompt = '';
+    else if (!g.docked && port) prompt = `<kbd>E</kbd> Tie up at ${port.name}`;
     else if (near && near.dist < HAUL_RANGE) prompt = `<kbd>${near.gear.kind === 'pots' ? 'P' : 'L'}</kbd> Haul ${near.gear.kind === 'pots' ? 'pot' : 'longline'} (soaked ${near.gear.soak.toFixed(1)} h)`;
     else if (rod.state === 'bite') prompt = '<kbd>SPACE</kbd> STRIKE!';
     else if (rod.state === 'reeling') prompt = `Fighting a ${rod.species ? speciesById(rod.species.id).name : 'fish'} — hold <kbd>SPACE</kbd>, ease off when tension is high`;
@@ -192,7 +208,7 @@ export class Hud {
     const pr = $(this.root, '.prompt');
     pr.innerHTML = prompt;
     pr.classList.toggle('show', !!prompt);
-    pr.classList.toggle('urgent', rod.state === 'bite');
+    pr.classList.toggle('urgent', rod.state === 'bite' || g.crew.mode === 'overboard');
 
     $(this.root, '.coords').textContent = `${(pos.z < 0 ? 'N' : 'S')} ${(Math.abs(pos.z) / 1000).toFixed(2)}  ${(pos.x < 0 ? 'W' : 'E')} ${(Math.abs(pos.x) / 1000).toFixed(2)} km`;
     $(this.root, '.fps').textContent = `${g.fps.toFixed(0)} fps`;

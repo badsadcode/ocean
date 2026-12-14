@@ -4,7 +4,7 @@
 
 You start with a leaky dory, $1,200 and a home harbour on a 48 × 48 km archipelago.
 You fish, haul pots, trawl, trade cargo between ports, read the weather and upgrade
-your way to a deep-sea longliner. All of it happens on a 3D ocean where boats float
+your way to a deep-sea longliner, or a 52 m factory ship called *Bad Idea*. All of it happens on a 3D ocean where boats float
 on the actual waves.
 
 ```bash
@@ -18,24 +18,39 @@ Needs a WebGL2 browser. Runs in the browser; no server.
 
 ## Controls
 
+**At the helm**
+
 | Key | Action |
 | --- | --- |
 | `W` / `S` | Throttle up / down (stays where you leave it) |
 | `A` / `D` | Rudder |
 | `X` | All stop |
-| `E` | Tie up at a nearby harbour |
-| `F` | Cast / reel in handline |
-| `Space` | Strike on a bite; hold to reel, release when tension spikes |
-| `N` | Shoot / haul trawl (Cutter+) |
-| `P` | Drop / haul crab pot |
-| `L` | Set / haul longline (Trawler+) |
+| `E` | Tie up at a nearby harbour, or leave the helm and walk the deck |
+| `Q` | Sound the horn |
+| `N` / `P` / `L` | Shortcuts: trawl, crab pot, longline |
 | `M` | Chart. Click sets a waypoint, right-click clears it |
 | `Z` | Autopilot to the waypoint (steers around islands) |
 | `T` | Time warp ×1 / ×2 / ×4 / ×8 |
+
+**On deck**
+
+| Key | Action |
+| --- | --- |
+| `W A S D` | Walk (camera-relative), `Shift` to run |
+| `E` | Use the machine you're standing at: helm, winch, pot hauler, deck light |
+| hold `E` | Work the bilge pump or the gutting table |
+| `V` | First-person / third-person (automatic inside the wheelhouse) |
+| Mouse | Drag to look, wheel to zoom |
+
+**Anywhere**
+
+| Key | Action |
+| --- | --- |
+| `F` | Cast / reel in handline |
+| `Space` | Strike on a bite; hold to reel, release when tension spikes |
 | `R` | Radio for a tow (no fuel / badly damaged) |
 | `K` | Sound on / off |
 | `H` | Help |
-| Mouse | Drag to orbit the camera, wheel to zoom |
 
 ## What's simulated
 
@@ -52,6 +67,19 @@ Archimedes buoyancy plus anisotropic drag relative to the *moving* water, using 
 orbital velocity. Heave, pitch, roll, heel in turns and surfing on swells all come out
 of that without scripting. Cargo, fuel, ice and bilge water from hull damage add mass,
 so a loaded or leaking boat sits deeper. Hitting rocks damages the hull.
+
+**The deck.** Leave the helm and you're a fisherman in oilskins standing on the real deck.
+You move in the boat's frame, so you ride every roll. Steep heel or a sudden lurch
+makes you slide, and a hard roll against the rail can put you over the side. Then you
+have about two minutes in cold water to swim to the stern ladder before the coastguard
+fishes you out. The deck layout (`crew/DeckLayout.ts`) drives both the mesh and the
+walking collision, so the walls you see are the walls you hit. The machines:
+
+- **Trawl winch.** Shoots the net and hauls it back. The drum spins and the cod-end swings from the gantry.
+- **Pot hauler.** A davit that lifts the crab pot.
+- **Gutting table.** Gutted fish sells for 30% more and keeps 1.6× longer, at 12% weight loss.
+- **Bilge pump.** Hull damage leaks water in. That water is real mass: enough of it and the boat sinks under you.
+- **Deck light.** A searchlight for night work.
 
 **Fish.** Twelve species, each with depth, temperature (the north is cold) and
 time-of-day preferences, plus its own patchy "ground" noise field. Fishing depletes a
@@ -78,6 +106,7 @@ src/
   env/       SkySystem (sky dome, sun/moon, fog, reflection probe), Weather (Markov patterns)
   world/     WorldData (islands, ports, terrain/seabed functions), WorldView (meshes)
   physics/   RigidBody
+  crew/      DeckLayout (stations + collision), Character (mesh/animation), Crew (walking, machines, swimming)
   boat/      Boat (buoyancy/drag/engine/rudder), BoatTypes, BoatMesh, Effects (wake/spray), NpcFleet
   fishing/   Species, FishPopulation (habitat + depletion), Fishing (gear rules), GearView
   economy/   Market (ports, prices, events), Player (hold, freshness, money, save data)

@@ -94,6 +94,31 @@ export class SoundScape {
     this.engFilter.connect(this.engGain).connect(this.master);
   }
 
+  /** Ship's horn: two detuned low saws, bigger boats blow deeper. */
+  horn(boatLength: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const f = 220 * Math.pow(6.5 / boatLength, 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.25, t + 0.08);
+    g.gain.setValueAtTime(0.25, t + 1.3);
+    g.gain.linearRampToValueAtTime(0, t + 1.6);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = f * 5;
+    for (const m of [1, 1.26]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f * m;
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 1.7);
+    }
+    lp.connect(g).connect(this.master);
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.7, this.ctx.currentTime, 0.1);

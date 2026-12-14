@@ -122,11 +122,18 @@ describe('Trawling', () => {
     expect(spot).not.toBeNull();
     const ctx = { ...spot!, speed: 3, hour: 12 };
     const stock0 = pop.stockAt(ctx.x, ctx.z);
-    expect(f.toggleTrawl(ctx)).toMatch(/Net shot/);
+    expect(f.toggleTrawl(ctx)).toMatch(/Paying out/);
+    expect(f.trawl.state).toBe('shooting');
     for (let i = 0; i < 60 * 120; i++) f.update(1 / 60, 1 / 7200, 1, ctx);
+    expect(f.trawl.state).toBe('towing');
     expect(f.netKg).toBeGreaterThan(200);
     expect(pop.stockAt(ctx.x, ctx.z)).toBeLessThan(stock0);
-    expect(f.toggleTrawl(ctx)).toMatch(/Net hauled/);
+    expect(f.toggleTrawl(ctx)).toMatch(/Winching in/);
+    expect(f.winchSpeed).toBeGreaterThan(0);
+    const msgs: string[] = [];
+    for (let i = 0; i < 60 * 40; i++) msgs.push(...f.update(1 / 60, 1 / 7200, 1, ctx));
+    expect(msgs.join()).toMatch(/aboard/);
+    expect(f.trawl.state).toBe('stowed');
     expect(p.fishKg()).toBeGreaterThan(200);
   });
 
@@ -136,6 +143,7 @@ describe('Trawling', () => {
     p.boatId = 'cutter';
     const f = new Fishing(pop, p, rng(2).next);
     f.toggleTrawl({ x: 0, z: 0, speed: 3, hour: 12, depth: 50 });
+    for (let i = 0; i < 60 * 7; i++) f.update(1 / 60, 0, 1, { x: 0, z: 0, speed: 3, hour: 12, depth: 50 });
     const msgs = f.update(1 / 60, 0, 1, { x: 0, z: 0, speed: 3, hour: 12, depth: 5 });
     expect(msgs.join()).toMatch(/snagged/);
     expect(p.damage).toBeGreaterThan(0);

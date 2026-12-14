@@ -46,7 +46,7 @@ export class GearView {
     return g;
   }
 
-  update(player: Player, fishing: Fishing, boat: Boat, time: number) {
+  update(player: Player, fishing: Fishing, boat: Boat, time: number, rodTipWorld?: THREE.Vector3) {
     // Buoys: one per deployed gear, floating on the sampled surface.
     while (this.buoys.length < player.gear.length) {
       const b = this.makeBuoy('pots');
@@ -77,8 +77,11 @@ export class GearView {
     const rodOn = fishing.rod.state !== 'idle';
     this.rodLine.visible = this.bobber.visible = rodOn;
     if (rodOn) {
-      const tip = body.localToWorld(new THREE.Vector3(-t.beam * 0.5 - 1.2, t.hullDepth + 1.4, 0), new THREE.Vector3());
-      const out = body.localToWorld(new THREE.Vector3(-t.beam * 0.5 - 9, 0, 2), new THREE.Vector3());
+      const tip = rodTipWorld ?? body.localToWorld(new THREE.Vector3(-t.beam * 0.5 - 1.2, t.hullDepth + 1.4, 0), new THREE.Vector3());
+      // Float lands ~9 m out from wherever the rod is, on the nearer side.
+      const tipLocal = tip.clone().sub(body.position).applyQuaternion(body.quaternion.clone().invert());
+      const side = tipLocal.x >= 0 ? 1 : -1;
+      const out = body.localToWorld(new THREE.Vector3(side * (t.beam * 0.5 + 9), 0, tipLocal.z + 2), new THREE.Vector3());
       const bite = fishing.rod.state === 'bite' || fishing.rod.state === 'reeling';
       const bob = this.waves.heightAt(out.x, out.z) + (bite ? -0.25 + Math.sin(time * 25) * 0.1 : 0.05);
       out.y = bob;

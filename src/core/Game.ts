@@ -28,6 +28,7 @@ import { Hud } from '../ui/Hud';
 import { PortMenu } from '../ui/PortMenu';
 import { MapView } from '../ui/MapView';
 import { SoundScape } from './Audio';
+import { Crew } from '../crew/Crew';
 
 /** Game seconds per real second. A full day lasts 48 real minutes. */
 export const TIME_SCALE = 30;
@@ -73,6 +74,8 @@ export class Game {
   readonly portMenu: PortMenu;
   readonly mapView: MapView;
   readonly sound = new SoundScape();
+  readonly crew: Crew;
+  private sinkTime = 0;
 
   private last = performance.now();
   private saveTimer = 60;
@@ -111,6 +114,7 @@ export class Game {
     this.hud = new Hud(this);
     this.portMenu = new PortMenu(this);
     this.mapView = new MapView(this);
+    this.crew = new Crew(this);
 
     if (!this.load()) {
       this.spawnBoat();
@@ -141,6 +145,7 @@ export class Game {
     this.boat = new Boat(this.player.boat);
     this.boatMesh = new BoatMesh(this.player.boat);
     this.scene.add(this.boatMesh.group);
+    this.crew?.reset();
     if (old) {
       this.boat.body.position.copy(old.body.position);
       this.boat.body.quaternion.copy(old.body.quaternion);
@@ -149,8 +154,7 @@ export class Game {
   }
 
   syncPayload() {
-    const bilge = Math.max(0, this.player.damage - 50) * this.player.boat.hold * 0.006;
-    this.boat.payload = this.player.payloadKg() + bilge;
+    this.boat.payload = this.player.payloadKg();
     this.boat.updateMass();
   }
 
@@ -177,9 +181,10 @@ export class Game {
   dock(port: PortDef) {
     this.docked = port;
     this.autopilot = false;
+    if (this.crew.mode !== 'helm') this.crew.takeHelm();
     this.boat.throttle = 0;
     this.warpIndex = 0;
-    if (this.fishing.trawl.deployed) this.hud.toast(this.fishing.toggleTrawl(this.ctx()), 'info');
+    this.msg(this.fishing.forceHaul());
     this.fishing.rod.state = 'idle';
     this.recordIntel(port);
     this.player.stats.tripCount++;
@@ -220,7 +225,7 @@ export class Game {
     this.player.money -= fee;
     this.player.fuel = Math.max(this.player.fuel, this.player.boat.fuelTank * 0.1);
     this.gameHours += 2 + dist / 4000;
-    this.fishing.trawl.deployed = false;
+    this.fishing.loseNet();
     this.mooreAt(port);
     this.hud.toast(`${reason} Towed to ${port.name}. Fee: $${fee.toLocaleString()}.`, 'warn', 10);
   }
@@ -250,7 +255,10 @@ export class Game {
     if (inp.wasPressedRaw('k')) { this.sound.setMuted(!this.sound.muted); this.msg(this.sound.muted ? 'Sound off.' : 'Sound on.'); }
     if (menuOpen) return;
 
-    if (!this.docked) {
+    const atHelm = this.crew.mode === 'helm';
+    if (!atHelm) {
+      // On foot: the crew controller owns WASD/E. The boat holds her throttle & course.
+    } else if (!this.docked) {
       // Engine telegraph: W/S nudge throttle, X = all stop.
       if (inp.isDown('w', 'arrowup')) { b.throttle = Math.min(1, b.throttle + dt * 0.6); this.autopilot = false; }
       if (inp.isDown('s', 'arrowdown')) { b.throttle = Math.max(-0.4, b.throttle - dt * 0.6); this.autopilot = false; }
@@ -269,12 +277,17 @@ export class Game {
     if (inp.wasPressed('f')) this.msg(this.fishing.toggleRod(ctx));
     if (inp.wasPressed(' ')) this.msg(this.fishing.setReel(true));
     if (inp.wasReleased(' ')) this.fishing.setReel(false);
-    if (inp.wasPressed('n')) this.msg(this.fishing.toggleTrawl(ctx));
-    if (inp.wasPressed('p')) this.msg(this.fishing.potsOrLine('pots', ctx));
-    if (inp.wasPressed('l')) this.msg(this.fishing.potsOrLine('longline', ctx));
-    if (inp.wasPressed('e') && !this.docked) {
-      const port = this.dockable();
-      if (port) this.dock(port);
+    // Skipper's shortcuts from the helm (on foot, walk to the machines instead).
+    if (atHelm) {
+      if (inp.wasPressed('n')) this.msg(this.fishing.toggleTrawl(ctx));
+      if (inp.wasPressed('p')) this.msg(this.fishing.potsOrLine('pots', ctx));
+      if (inp.wasPressed('l')) this.msg(this.fishing.potsOrLine('longline', ctx));
+      if (inp.wasPressed('q')) this.sound.horn(this.player.boat.length);
+      if (inp.wasPressed('e') && !this.docked) {
+        const port = this.dockable();
+        if (port) this.dock(port);
+        else this.crew.standUp();
+      }
     }
     if (inp.wasPressed('z')) {
       if (!this.waypoint) this.msg('Set a waypoint on the map first (M, then click).');
@@ -305,7 +318,7 @@ export class Game {
     this.handleInput(dt);
 
     // Warp is only allowed when nothing needs the player's reflexes.
-    if (this.warpIndex > 0 && (this.fishing.rod.state !== 'idle' || this.docked)) this.warpIndex = 0;
+    if (this.warpIndex > 0 && (this.fishing.rod.state !== 'idle' || this.docked || this.crew.mode === 'overboard')) this.warpIndex = 0;
     const simDt = dt * this.timeScale;
     const hours = (simDt * TIME_SCALE) / 3600;
     this.gameHours += hours;
@@ -330,7 +343,20 @@ export class Game {
     // --- visuals ---------------------------------------------------------------
     this.boatMesh.group.position.copy(bp);
     this.boatMesh.group.quaternion.copy(this.boat.body.quaternion);
-    this.boatMesh.setNight(this.sky.night);
+    this.crew.update(dt);
+    this.crew.work(dt, hours);
+    const tr = this.fishing.trawl;
+    this.boatMesh.update(dt, {
+      rudder: this.boat.rudder,
+      winchSpeed: this.fishing.winchSpeed,
+      bag: tr.state === 'hauling' ? tr.progress : null,
+      bagFill: Math.min(1, this.fishing.netKg / this.fishing.netCapacity),
+      hauler: this.crew.hauler,
+      light: this.crew.light,
+      pump: this.crew.using === 'pump' ? (this.realTime * 1.5) % 1 : null,
+      table: Math.min(1, this.player.ungutted() / Math.max(200, this.player.boat.hold * 0.05)),
+      night: this.sky.night,
+    }, this.boat.body.quaternion);
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.boat.body.quaternion);
     const bowWet = Math.max(...this.boat.columns.slice(-3).map((c) => c.wet));
     this.effects.emitBoat(simDt, bp, fwd, this.boat.speed, this.player.boat.length, this.player.boat.beam, bowWet, this.boat.throttle);
@@ -341,9 +367,13 @@ export class Game {
       this.effects.emitBoat(simDt, n.mesh.group.position, nf, n.speed, n.type.length, n.type.beam, wet, n.speed > 0.5 ? 0.6 : 0);
     }
     this.effects.update(simDt);
-    this.gearView.update(this.player, this.fishing, this.boat, this.realTime);
+    const rodTip = this.crew.mode === 'walk' ? this.crew.character.hand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.2, 0)) : undefined;
+    this.gearView.update(this.player, this.fishing, this.boat, this.realTime, rodTip);
 
-    this.chase.update(dt, this.input, bp, this.boat.heading, this.player.boat.length, (x, z) => this.waves.heightAt(x, z), (x, z) => this.world.heightAt(x, z));
+    if (this.crew.mode === 'helm') {
+      this.camera.up.set(0, 1, 0);
+      this.chase.update(dt, this.input, bp, this.boat.heading, this.player.boat.length, (x, z) => this.waves.heightAt(x, z), (x, z) => this.world.heightAt(x, z));
+    } else this.crew.updateCamera(dt);
     this.sky.update(this.hourOfDay, this.weather.cloud, this.weather.storm, this.weather.windDir, this.realTime);
     this.sky.follow(this.renderer, this.camera, bp, dt);
     this.worldView.setNight(this.sky.night);
@@ -416,11 +446,26 @@ export class Game {
       this.beachedTime = 0;
       this.rescue('Hard aground! The coastguard dragged you off.');
     }
-    if (p.damage >= 100) {
+    // --- Flooding: damage lets water in, pumps fight it, physics does the rest. ---
+    const disp = b.maxDisplacement;
+    const leak = Math.max(0, p.damage - 25) / 75 * disp * 0.5 * hours;
+    const autoPump = b.engineOn ? disp * 0.1 * hours : 0;
+    const cap = Math.max(0, disp * 1.08 - p.boat.mass - (p.payloadKg() - p.bilge));
+    const before = p.bilge;
+    p.bilge = clamp(p.bilge + leak - autoPump, 0, cap);
+    if (before < disp * 0.05 && p.bilge >= disp * 0.05) this.hud.toast('Water over the floorboards! Get to the bilge pump (or the boatyard).', 'warn', 8);
+    // Sunk = the deck has been under water for a few seconds.
+    const deckMid = b.body.localToWorld(new THREE.Vector3(0, this.boatMesh.layout.deckY, 0), new THREE.Vector3());
+    if (deckMid.y < this.waves.heightAt(deckMid.x, deckMid.z) - 0.4) this.sinkTime += simDt;
+    else this.sinkTime = Math.max(0, this.sinkTime - simDt);
+    if (this.sinkTime > 5) {
+      this.sinkTime = 0;
       p.lots = [];
       p.goods = {};
-      p.damage = 60;
-      this.rescue('She\'s going down! Your catch and cargo went with her.');
+      p.bilge = 0;
+      p.damage = Math.min(p.damage, 60);
+      this.crew.reset();
+      this.rescue('She went down! You were plucked from the water; your catch and cargo were not.');
     }
 
     const msgs = this.fishing.update(simDt / this.timeScale, hours, this.timeScale, this.ctx());

@@ -35,19 +35,24 @@ export const BOATS: BoatType[] = [
     thrust: 5200, topSpeed: 9, burn: 14, gear: ['rod', 'pots'], maxPots: 4, hullColor: '#c8442f', cabinColor: '#efe7d6',
   },
   {
-    id: 'cutter', name: 'Coastal Cutter', blurb: 'Wheelhouse, small trawl winch, room for proper hauls.',
-    price: 28000, length: 11, beam: 3.8, hullDepth: 1.8, mass: 12000, hold: 3200, fuelTank: 450,
-    thrust: 42000, topSpeed: 10.5, burn: 38, gear: ['rod', 'pots', 'trawl'], maxPots: 10, hullColor: '#2f5d8a', cabinColor: '#f1efe8',
+    id: 'cutter', name: 'Coastal Cutter', blurb: 'Walk-in wheelhouse, trawl winch, gutting table. Room to move.',
+    price: 28000, length: 14, beam: 4.6, hullDepth: 2.3, mass: 24000, hold: 4500, fuelTank: 700,
+    thrust: 70000, topSpeed: 10.5, burn: 48, gear: ['rod', 'pots', 'trawl'], maxPots: 10, hullColor: '#2f5d8a', cabinColor: '#f1efe8',
   },
   {
     id: 'trawler', name: 'Side Trawler', blurb: 'A serious working boat. Big net, big hold, big fuel bills.',
-    price: 115000, length: 19, beam: 6, hullDepth: 3, mass: 70000, hold: 14000, fuelTank: 2200,
-    thrust: 190000, topSpeed: 11.5, burn: 120, gear: ['rod', 'pots', 'trawl', 'longline'], maxPots: 20, hullColor: '#2c3a2e', cabinColor: '#e9e4d4',
+    price: 125000, length: 24, beam: 7, hullDepth: 3.6, mass: 150000, hold: 20000, fuelTank: 3500,
+    thrust: 330000, topSpeed: 11.5, burn: 150, gear: ['rod', 'pots', 'trawl', 'longline'], maxPots: 20, hullColor: '#2c3a2e', cabinColor: '#e9e4d4',
   },
   {
     id: 'longliner', name: 'Deep-Sea Longliner', blurb: 'Ocean-going. Weathers gales, chases tuna to the edge of the map.',
-    price: 390000, length: 28, beam: 8, hullDepth: 4.2, mass: 210000, hold: 45000, fuelTank: 8000,
-    thrust: 520000, topSpeed: 13, burn: 300, gear: ['rod', 'pots', 'trawl', 'longline'], maxPots: 30, hullColor: '#7a1f24', cabinColor: '#f4f4f0',
+    price: 420000, length: 34, beam: 9, hullDepth: 4.6, mass: 380000, hold: 60000, fuelTank: 10000,
+    thrust: 750000, topSpeed: 13, burn: 340, gear: ['rod', 'pots', 'trawl', 'longline'], maxPots: 30, hullColor: '#7a1f24', cabinColor: '#f4f4f0',
+  },
+  {
+    id: 'factory', name: 'Factory Trawler "Bad Idea"', blurb: 'A floating fish factory. Long deck, huge hold, crushes markets.',
+    price: 1600000, length: 52, beam: 12.5, hullDepth: 6.5, mass: 1300000, hold: 180000, fuelTank: 40000,
+    thrust: 2200000, topSpeed: 12.5, burn: 900, gear: ['rod', 'pots', 'trawl', 'longline'], maxPots: 40, hullColor: '#1d2a3a', cabinColor: '#f2f0e8',
   },
 ];
 

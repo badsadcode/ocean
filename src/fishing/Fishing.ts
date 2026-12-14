@@ -10,6 +10,8 @@ import { speciesById, type Species } from './Species';
 import type { Player, DeployedGear } from '../economy/Player';
 
 export type RodState = 'idle' | 'cast' | 'bite' | 'reeling';
+export type TrawlState = 'stowed' | 'shooting' | 'towing' | 'hauling';
+const SHOOT_SECONDS = 6;
 
 export interface FishingContext {
   x: number;
@@ -25,7 +27,16 @@ export const HAUL_RANGE = 30;
 
 export class Fishing {
   rod = { state: 'idle' as RodState, timer: 0, species: null as Species | null, kg: 0, tension: 0, progress: 0, run: 0, runTimer: 0, holding: false };
-  trawl = { deployed: false, kg: {} as Record<string, number>, count: {} as Record<string, number> };
+  trawl = {
+    /** stowed → shooting (paying out warps) → towing → hauling (winching in) → stowed */
+    state: 'stowed' as TrawlState,
+    progress: 0,
+    duration: 1,
+    kg: {} as Record<string, number>,
+    count: {} as Record<string, number>,
+    /** True whenever the net is in the water. */
+    get deployed() { return this.state !== 'stowed'; },
+  };
 
   constructor(
     private pop: FishPopulation,
@@ -136,17 +147,26 @@ export class Fishing {
   // -------------------------------------------------------------- trawl ----
   toggleTrawl(ctx: FishingContext): string {
     if (!this.player.boat.gear.includes('trawl')) return 'This boat has no trawl winch. (Cutter or bigger.)';
-    if (!this.trawl.deployed) {
+    const t = this.trawl;
+    if (t.state === 'shooting' || t.state === 'hauling') return 'The winch is already running.';
+    if (t.state === 'stowed') {
       if (ctx.depth < 12) return 'Too shallow to shoot the net (need 12 m+).';
       this.rod.state = 'idle';
-      this.trawl.deployed = true;
-      return 'Net shot away. Tow at 2.5–8 knots over deep water.';
+      Object.assign(t, { state: 'shooting', progress: 0, duration: SHOOT_SECONDS });
+      return 'Paying out the warps… keep her moving ahead.';
     }
-    return this.haulTrawl();
+    // Towing → start winching in. Heavier bags take longer.
+    Object.assign(t, { state: 'hauling', progress: 0, duration: Math.min(30, 7 + this.netKg / 150) });
+    return `Winching in ${this.netKg > 1 ? `~${this.netKg.toFixed(0)} kg` : 'the net'}…`;
+  }
+
+  /** Winch drum speed for the animation (rad/s, + = hauling). */
+  get winchSpeed() {
+    return this.trawl.state === 'shooting' ? -4 : this.trawl.state === 'hauling' ? 2.5 : 0;
   }
 
   private haulTrawl(): string {
-    this.trawl.deployed = false;
+    this.trawl.state = 'stowed';
     let stored = 0, lost = 0;
     for (const [id, kg] of Object.entries(this.trawl.kg)) {
       const put = this.player.addFish(id, kg, this.trawl.count[id] ?? 1);
@@ -155,16 +175,35 @@ export class Fishing {
     }
     this.trawl.kg = {};
     this.trawl.count = {};
-    if (stored < 0.5 && lost < 0.5) return 'Net hauled in. Empty — wrong spot?';
-    return `Net hauled: ${stored.toFixed(0)} kg into the hold${lost > 1 ? `, ${lost.toFixed(0)} kg spilled (hold full)` : ''}.`;
+    if (stored < 0.5 && lost < 0.5) return 'Net\'s aboard. Empty: wrong spot?';
+    return `Bag's aboard: ${stored.toFixed(0)} kg into the hold${lost > 1 ? `, ${lost.toFixed(0)} kg spilled (hold full)` : ''}.`;
+  }
+
+  /** Bring the net straight aboard (e.g. arriving in harbour). */
+  forceHaul(): string | null {
+    return this.trawl.state === 'stowed' ? null : this.haulTrawl();
+  }
+
+  /** Lose the net in the water (snag, sinking…). */
+  loseNet() {
+    this.trawl.state = 'stowed';
+    this.trawl.kg = {};
+    this.trawl.count = {};
   }
 
   private updateTrawl(dt: number, ctx: FishingContext, timeScale: number, msgs: string[]) {
-    if (!this.trawl.deployed) return;
+    const t = this.trawl;
+    if (t.state === 'stowed') return;
+    if (t.state === 'shooting' || t.state === 'hauling') {
+      t.progress += (dt * timeScale) / t.duration;
+      if (t.progress >= 1) {
+        if (t.state === 'shooting') { t.state = 'towing'; msgs.push('Net\'s down. Tow at 2.5–8 kn over deep water.'); }
+        else msgs.push(this.haulTrawl());
+      }
+      if (t.state !== 'towing') return;
+    }
     if (ctx.depth < 9) {
-      this.trawl.deployed = false;
-      this.trawl.kg = {};
-      this.trawl.count = {};
+      this.loseNet();
       this.player.damage = Math.min(100, this.player.damage + 8);
       msgs.push('CRUNCH — net snagged on the bottom and tore! Catch lost, gear damaged.');
       return;

@@ -63,7 +63,7 @@ export class PortMenu {
         const i = Number(arg);
         const lot = p.lots[i];
         if (!lot) break;
-        const rev = eco.sellFish(port.id, lot.species, lot.kg, lot.freshness);
+        const rev = eco.sellFish(port.id, lot.species, lot.kg, lot.freshness, lot.gutted);
         p.money += rev;
         p.stats.earned += rev;
         p.lots.splice(i, 1);
@@ -72,7 +72,7 @@ export class PortMenu {
       }
       case 'sell-all-fish': {
         let total = 0;
-        for (const lot of p.lots) total += eco.sellFish(port.id, lot.species, lot.kg, lot.freshness);
+        for (const lot of p.lots) total += eco.sellFish(port.id, lot.species, lot.kg, lot.freshness, lot.gutted);
         p.lots = [];
         p.money += total;
         p.stats.earned += total;
@@ -125,7 +125,8 @@ export class PortMenu {
         if (p.money < cost) { toast('Not enough money for repairs.', 'warn'); break; }
         p.money -= cost;
         p.damage = 0;
-        toast('The yard patched her up. Good as new (ish).');
+        p.bilge = 0;
+        toast('The yard patched her up and pumped her dry. Good as new (ish).');
         break;
       }
       case 'sonar':
@@ -189,13 +190,13 @@ export class PortMenu {
     const g = this.g, p = g.player, port = this.port!, eco = g.economy;
     const rows = p.lots.map((l, i) => {
       const sp = speciesById(l.species);
-      const val = eco.quoteFishSale(port.id, l.species, l.kg, l.freshness);
+      const val = eco.quoteFishSale(port.id, l.species, l.kg, l.freshness, l.gutted);
       const fr = l.freshness;
       const frTxt = freshnessValue(fr) === 0 ? '<span class="bad">rotten</span>' : `${Math.round(fr * 100)}%`;
-      return `<tr><td><span class="sw" style="background:${sp.color}"></span>${sp.name}</td><td>${Math.round(l.count)}</td><td>${l.kg.toFixed(1)} kg</td><td>${frTxt}</td>
+      return `<tr><td><span class="sw" style="background:${sp.color}"></span>${sp.name}${l.gutted ? ' <span class="tag good">gutted</span>' : ''}</td><td>${Math.round(l.count)}</td><td>${l.kg.toFixed(1)} kg</td><td>${frTxt}</td>
         <td>${fmtMoney(val)}</td><td><button data-act="sell-lot" data-arg="${i}">Sell</button></td></tr>`;
     }).join('');
-    const total = p.lots.reduce((a, l) => a + eco.quoteFishSale(port.id, l.species, l.kg, l.freshness), 0);
+    const total = p.lots.reduce((a, l) => a + eco.quoteFishSale(port.id, l.species, l.kg, l.freshness, l.gutted), 0);
     const board = SPECIES.map((sp) => {
       const price = eco.fishPrice(port.id, sp.id);
       const rel = price / sp.price;

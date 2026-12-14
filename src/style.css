@@ -49,6 +49,7 @@ kbd { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3
 .bar .fill.hold { background: #6fd38f; }
 .bar .fill.ice { background: #bfe6ff; }
 .bar .fill.hull { background: #c9d3da; }
+.bar .fill.bilge { background: #4aa3df; }
 .bar .fill.low { background: var(--bad) !important; animation: pulse 1s infinite; }
 #hud .status { margin-top: 8px; font: 700 12px ui-monospace, monospace; color: var(--hot); min-height: 14px; }
 #hud .br { bottom: 14px; right: 14px; width: 230px; font-size: 13px; }

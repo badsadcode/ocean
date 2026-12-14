@@ -11,6 +11,8 @@ export interface FishLot {
   count: number;
   /** 1 = just landed, 0 = rotten. */
   freshness: number;
+  /** Gutted & cleaned: sells for more, keeps longer. */
+  gutted?: boolean;
 }
 
 export interface DeployedGear {
@@ -35,14 +37,18 @@ export const FUEL_KG_PER_L = 0.84;
 /** Hours for freshness to fall to ~37% without ice / with ice. */
 const SPOIL_TAU = 16;
 const SPOIL_TAU_ICED = 110;
+/** Gutted fish keeps this much longer. */
+const GUTTED_KEEP = 1.6;
 
 export class Player {
   money = 1200;
   boatId = 'dory';
   fuel = 80;
   ice = 40; // kg
-  /** 0 = pristine, 100 = sinking. */
+  /** 0 = pristine, 100 = wrecked. Damage above 25% lets water in. */
   damage = 0;
+  /** Water sloshing in the bilge, kg. It's real mass: enough of it sinks you. */
+  bilge = 0;
   lots: FishLot[] = [];
   goods: Partial<Record<CommodityId, number>> = {};
   gear: DeployedGear[] = [];
@@ -73,7 +79,7 @@ export class Player {
   }
   /** Everything that adds mass to the boat (for buoyancy). */
   payloadKg() {
-    return this.holdUsed() + this.fuel * FUEL_KG_PER_L;
+    return this.holdUsed() + this.fuel * FUEL_KG_PER_L + this.bilge;
   }
 
   /** Add fish to the hold. Returns kg actually stored (hold may be full). */
@@ -82,7 +88,7 @@ export class Player {
     if (fit <= 0.01) return 0;
     const n = Math.max(1, Math.round((count * fit) / kg));
     // Merge with a lot of the same species if it's still very fresh.
-    const lot = this.lots.find((l) => l.species === species && l.freshness > 0.97);
+    const lot = this.lots.find((l) => l.species === species && l.freshness > 0.97 && !l.gutted);
     if (lot) {
       lot.freshness = (lot.freshness * lot.kg + fit) / (lot.kg + fit);
       lot.kg += fit;
@@ -99,16 +105,42 @@ export class Player {
     const fish = this.fishKg();
     const iced = this.ice > 0.5 && this.ice >= fish * 0.15;
     const tau = iced ? SPOIL_TAU_ICED : SPOIL_TAU;
-    const k = Math.exp(-gameHours / tau);
-    for (const l of this.lots) l.freshness *= k;
+    for (const l of this.lots) l.freshness *= Math.exp(-gameHours / (tau * (l.gutted ? GUTTED_KEEP : 1)));
     // Ice melts slowly on its own and faster the more warm fish it's chilling.
     this.ice = Math.max(0, this.ice - gameHours * (0.4 + fish * 0.006));
     return { iced };
   }
 
+  /**
+   * Gut up to `kg` of fish (freshest first). Returns kg processed.
+   * Gutting loses ~12% weight (guts) but the price per kg goes up.
+   */
+  gut(kg: number): number {
+    let left = kg;
+    const todo = this.lots.filter((l) => !l.gutted && l.freshness > 0.2).sort((a, b) => b.freshness - a.freshness);
+    for (const l of todo) {
+      if (left <= 0) break;
+      const take = Math.min(left, l.kg);
+      const n = (l.count * take) / l.kg;
+      l.kg -= take;
+      l.count -= n;
+      left -= take;
+      const out = take * 0.88;
+      const g = this.lots.find((x) => x.gutted && x.species === l.species && Math.abs(x.freshness - l.freshness) < 0.05);
+      if (g) { g.freshness = (g.freshness * g.kg + l.freshness * out) / (g.kg + out); g.kg += out; g.count += n; }
+      else this.lots.push({ species: l.species, kg: out, count: n, freshness: l.freshness, gutted: true });
+    }
+    this.lots = this.lots.filter((l) => l.kg > 0.01);
+    return kg - left;
+  }
+
+  ungutted() {
+    return this.lots.reduce((a, l) => a + (!l.gutted && l.freshness > 0.2 ? l.kg : 0), 0);
+  }
+
   serialize() {
-    const { money, boatId, fuel, ice, damage, lots, goods, gear, sonar, netLevel, homePort, stats, intel } = this;
-    return { money, boatId, fuel, ice, damage, lots, goods, gear, sonar, netLevel, homePort, stats, intel };
+    const { money, boatId, fuel, ice, damage, bilge, lots, goods, gear, sonar, netLevel, homePort, stats, intel } = this;
+    return { money, boatId, fuel, ice, damage, bilge, lots, goods, gear, sonar, netLevel, homePort, stats, intel };
   }
 
   restore(d: Partial<ReturnType<Player['serialize']>>) {
