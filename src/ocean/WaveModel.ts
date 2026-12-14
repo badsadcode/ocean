@@ -88,7 +88,10 @@ export class WaveModel {
   setSeaState(s: SeaState) {
     this.state = { ...s };
     const U = Math.max(1.5, s.windSpeed);
-    const omegaP = (0.877 * GRAVITY) / U; // PM peak frequency
+    // Peak frequency: the sea is either fully developed (Pierson–Moskowitz)
+    // or limited by the fetch across the archipelago (JONSWAP), whichever
+    // gives the younger, shorter sea.
+    const omegaP = Math.max((0.877 * GRAVITY) / U, peakOmegaFetch(U));
     let energy = 0;
     const raw = new Float32Array(WAVE_COUNT);
     for (let i = 0; i < WAVE_COUNT; i++) {
@@ -101,8 +104,8 @@ export class WaveModel {
       raw[i] = a2;
       energy += a2;
     }
-    // Scale so the wind sea has the expected significant height Hs = 0.21 U²/g.
-    const hsWind = Math.max(0.12, (0.21 * U * U) / GRAVITY);
+    // Scale so the wind sea has the expected significant height.
+    const hsWind = Math.max(0.12, hsForWind(U));
     const targetVar = (hsWind / 4) ** 2; // Hs = 4·σ
     const scale = energy > 0 ? targetVar / (energy / 2) : 0;
     let variance = 0;
@@ -229,5 +232,12 @@ export class WaveModel {
   }
 }
 
-/** Expected Hs (m) for a wind speed — handy for UI ("Sea state: 2.1 m"). */
-export const hsForWind = (u: number) => (0.21 * u * u) / GRAVITY;
+/** Effective fetch of the archipelago, metres. */
+export const FETCH = 120_000;
+
+/** JONSWAP fetch-limited peak angular frequency. */
+const peakOmegaFetch = (u: number) => 22 * Math.cbrt((GRAVITY * GRAVITY) / (u * FETCH));
+
+/** Expected wind-sea Hs (m) for a wind speed: min(fully developed, fetch-limited). */
+export const hsForWind = (u: number) =>
+  Math.min((0.21 * u * u) / GRAVITY, 0.0016 * u * Math.sqrt(FETCH / GRAVITY));

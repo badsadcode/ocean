@@ -157,7 +157,7 @@ export class WorldView {
       }
 
       // --- lighthouse on the pier head --------------------------------------------
-      const lx = port.shoreX + dx * (pierLen - 14) + dz * 9, lz = port.shoreZ + dz * (pierLen - 14) - dx * 9;
+      const lx = port.shoreX + dx * (pierLen - 17) + dz * 9, lz = port.shoreZ + dz * (pierLen - 17) - dx * 9;
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6 }));
       tower.position.set(lx, 9.5, lz);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.75, 3, 12), new THREE.MeshStandardMaterial({ color: 0xb3261e }));
@@ -195,7 +195,7 @@ export class WorldView {
 
 function mergeTree(crown: THREE.BufferGeometry, crownColor: number) {
   const trunk = new THREE.CylinderGeometry(0.35, 0.5, 4, 5).translate(0, 2, 0);
-  const parts = [trunk.toNonIndexed(), crown.toNonIndexed()];
+  const parts = [trunk.toNonIndexed(), crown.index ? crown.toNonIndexed() : crown];
   const cols = [new THREE.Color(0x4a3524), new THREE.Color(crownColor)];
   const positions: number[] = [], normals: number[] = [], colors: number[] = [];
   parts.forEach((g, gi) => {

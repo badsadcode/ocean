@@ -186,6 +186,11 @@ export class World {
       const ih = this.islandHeight(isl, x, z);
       if (ih > h) h = ih;
     }
+    // Dredged harbour basins: guaranteed deep water around every pier.
+    if (h < 0.3) for (const p of this.ports) {
+      const d = Math.hypot(x - p.dockX, z - p.dockZ);
+      if (d < 140) h = Math.min(h, h + (-8 - h) * (1 - smoothstep(60, 140, d)));
+    }
     // Rise out of the world boundary: a ring of reefs keeps players in.
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (edge > WORLD_HALF - 600) h = Math.max(h, -40 + (edge - (WORLD_HALF - 600)) * 0.12);

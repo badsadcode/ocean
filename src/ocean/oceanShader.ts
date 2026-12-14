@@ -116,21 +116,18 @@ void main() {
   vec3 tz = vec3(-sxz, -sz, 1.0 - szz);
   vec3 N = normalize(cross(tz, tx));
 
-  // ---- capillary detail: small ripples drifting with the wind ---------------
-  vec2 wd = uWindDir;
-  vec2 wp2 = vec2(-wd.y, wd.x);
-  float rippleStrength = 0.05 + 0.10 * clamp(uWindSpeed / 15.0, 0.0, 1.0);
+  // ---- capillary detail: drifting noise ripples (no regular interference) ----
+  float rippleStrength = 0.35 + 0.65 * clamp(uWindSpeed / 15.0, 0.0, 1.0);
   vec2 dN = vec2(0.0);
-  for (int j = 0; j < 6; j++) {
+  for (int j = 0; j < 3; j++) {
     float fj = float(j);
-    float lambda = 0.35 * pow(1.6, fj);
-    float k = 6.2831853 / lambda;
-    float ang = (hash(vec2(fj, 3.0)) - 0.5) * 1.8;
-    vec2 d = normalize(wd * cos(ang) + wp2 * sin(ang));
-    float w = sqrt(9.81 * k);
-    float fade = clamp(lambda / footprint * 0.25 - 0.5, 0.0, 1.0);
-    float th = k * dot(d, vWorld.xz) - w * uTime + fj * 1.7;
-    dN += d * cos(th) * fade * rippleStrength / (1.0 + fj * 0.35);
+    float scale = 0.18 * pow(2.6, fj);           // features ~5 m, 2 m, 0.8 m
+    float fade = clamp((1.0 / scale) / footprint * 0.25 - 0.5, 0.0, 1.0);
+    if (fade <= 0.0) continue;
+    vec2 q = vWorld.xz * scale + uWindDir * uTime * (0.35 + fj * 0.3) + fj * 17.3;
+    float e = 0.08;
+    float h0 = vnoise(q), hx = vnoise(q + vec2(e, 0.0)), hz = vnoise(q + vec2(0.0, e));
+    dN += vec2(hx - h0, hz - h0) / e * fade * rippleStrength * 0.12 / (1.0 + fj * 0.5);
   }
   N = normalize(N + vec3(-dN.x, 0.0, -dN.y));
   // Avoid back-facing normals at grazing angles (they'd shade black).
@@ -162,11 +159,17 @@ void main() {
   vec3 col = mix(body, refl, F) + spec * (1.0 - 0.5 * uFoamAmount);
 
   // ---- foam --------------------------------------------------------------------
-  float jFoam = smoothstep(0.85 - 0.35 * uFoamAmount, 0.15, vJacobian);
-  float crestFoam = smoothstep(0.6, 1.2, crestH) * uFoamAmount;
+  // Whitecaps where the surface converges (low Jacobian) and on high crests.
+  float jFoam = smoothstep(1.0 - 0.55 * uFoamAmount, 0.25, vJacobian) * (0.3 + 0.7 * uFoamAmount);
+  jFoam *= smoothstep(0.35, 0.65, fbm(vWorld.xz * 0.06 + uWindDir * uTime * 0.05)) * 1.6;
+  float crestFoam = smoothstep(0.7, 1.3, crestH) * uFoamAmount;
   float n = fbm(vWorld.xz * 0.35 + uWindDir * uTime * 0.4);
   float n2 = fbm(vWorld.xz * 1.7 - uWindDir * uTime * 0.25);
   float foam = clamp((jFoam + crestFoam) * (n * 1.3 + n2 * 0.6) - 0.25, 0.0, 1.0);
+  // Gale-force spindrift: long streaks of foam aligned with the wind.
+  vec2 wf = vec2(dot(vWorld.xz, uWindDir), dot(vWorld.xz, vec2(-uWindDir.y, uWindDir.x)));
+  float streak = fbm(vec2(wf.x * 0.025 - uTime * 0.3, wf.y * 0.45));
+  foam = max(foam, smoothstep(0.55, 0.85, streak) * smoothstep(0.55, 1.0, uFoamAmount) * 0.6 * n);
   foam *= 1.0 - smoothstep(600.0, 3000.0, dist);
   vec3 foamCol = vec3(0.92, 0.95, 0.97) * (0.25 + 0.75 * max(L.y, 0.05)) + refl * 0.15;
   col = mix(col, foamCol, foam * 0.9);
