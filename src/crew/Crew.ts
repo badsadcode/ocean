@@ -46,6 +46,8 @@ export class Crew {
   private pose: Pose = 'helm';
   /** Losing footing this frame (deck tilt / lurch beyond grip). */
   private staggering = false;
+  /** The key press that stood you up must not also count as using a machine. */
+  private swallowE = false;
   private warned = 0;
 
   constructor(private g: Game) {
@@ -66,13 +68,14 @@ export class Crew {
   }
 
   standUp() {
+    this.swallowE = true;
     const s = this.layout.spawn;
     this.local.set(s.x, 0, s.z);
     this.vel.set(0, 0);
     this.facing = Math.PI;
     this.mode = 'walk';
     this.camYaw = this.facing + Math.PI;
-    this.g.hud.toast('On deck. WASD to walk (Shift runs), E to use machines, V for first person. She keeps her throttle and course while you\'re away from the helm.', 'info', 8);
+    this.g.hud.toast('On deck. WASD to walk (Shift runs), E to use machines (walk back to the helm to steer), V for first person. She keeps her throttle and course while you\'re away from the helm.', 'info', 8);
   }
 
   takeHelm() {
@@ -198,15 +201,17 @@ export class Crew {
       if (d < s.r && d < bd) { bd = d; this.near = s; }
     }
     if (this.using && (!this.near || this.near.id !== this.using || !inp.isDown('e'))) this.using = null;
+    const pressedE = inp.wasPressed('e') && !this.swallowE;
+    this.swallowE = false;
     // The cat wins over a machine if it's the closer of the two.
     const cat = g.cat;
     this.petting = cat.canPet(this.local) && (!this.near || Math.hypot(cat.local.x - this.local.x, cat.local.z - this.local.z) < bd);
-    if (this.petting && !busy && inp.wasPressed('e')) {
+    if (this.petting && !busy && pressedE) {
       g.hud.toast(cat.pet());
       this.facing = Math.atan2(cat.local.x - this.local.x, cat.local.z - this.local.z);
       this.character.gestureOnce('pet');
     }
-    else if (this.near && inp.wasPressed('e')) this.interact(this.near);
+    else if (this.near && pressedE) this.interact(this.near);
     if (this.using && this.near) this.facing += wrapAngle(this.near.facing - this.facing) * (1 - Math.exp(-dt * 8));
   }
 

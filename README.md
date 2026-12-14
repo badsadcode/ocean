@@ -26,6 +26,7 @@ Needs a WebGL2 browser. Runs in the browser; no server.
 | `A` / `D` | Rudder |
 | `X` | All stop |
 | `E` | Tie up at a nearby harbour, or leave the helm and walk the deck |
+| `G` | Leave the helm and walk the deck (works near harbours too) |
 | `Q` | Sound the horn |
 | `N` / `P` / `L` | Shortcuts: trawl, crab pot, longline |
 | `M` | Chart. Click sets a waypoint, right-click clears it |

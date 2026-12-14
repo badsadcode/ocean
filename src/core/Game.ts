@@ -289,7 +289,9 @@ export class Game {
       if (inp.wasPressed('p')) this.msg(this.fishing.potsOrLine('pots', ctx));
       if (inp.wasPressed('l')) this.msg(this.fishing.potsOrLine('longline', ctx));
       if (inp.wasPressed('q')) this.sound.horn(this.player.boat.length);
-      if (inp.wasPressed('e') && !this.docked) {
+      // E ties up when a harbour is in reach, otherwise leaves the helm; G always leaves it.
+      if (inp.wasPressed('g') && !this.docked) this.crew.standUp();
+      else if (inp.wasPressed('e') && !this.docked) {
         const port = this.dockable();
         if (port) this.dock(port);
         else this.crew.standUp();

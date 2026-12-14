@@ -148,12 +148,17 @@ export function deckLayout(t: BoatType): DeckLayout {
   }
   // Step-away spot: aft of the helm, clear of obstacles and of other machines'
   // reach (so standing up doesn't immediately offer the bilge pump).
-  const sz = layout.spawn.z;
+  const z0 = layout.spawn.z;
+  const spots: { x: number; z: number }[] = [];
+  for (const dz of [0, 0.6, -0.6, 1.2, -1.2, 1.8, 2.4]) {
+    for (const x of [0, 0.9, -0.9, 0.5, -0.5, 1.4, -1.4]) {
+      if (deckFree(layout, x, z0 + dz, 0.3)) spots.push({ x, z: z0 + dz });
+    }
+  }
   // Small decks are crowded: settle for merely unobstructed if nothing better fits.
-  const xs = [0, 0.9, -0.9, 0.5, -0.5, 1.4, -1.4].filter((x) => deckFree(layout, x, sz, 0.35));
-  const calm = xs.find((x) => layout.stations.every((s) => s.id === 'helm' || Math.hypot(s.x - x, s.z - sz) > s.r + 0.1));
-  const sx = calm ?? xs[0];
-  if (sx !== undefined) layout.spawn = { x: sx, z: sz };
+  const calm = spots.find((p) => layout.stations.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > s.r + 0.1));
+  const pick = calm ?? spots[0];
+  if (pick) layout.spawn = pick;
   cache.set(t.id, layout);
   return layout;
 }

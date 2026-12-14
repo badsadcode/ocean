@@ -21,7 +21,7 @@ const HELP = `
 <tr><td><kbd>W</kbd>/<kbd>S</kbd></td><td>Throttle up / down (it stays where you leave it)</td></tr>
 <tr><td><kbd>A</kbd>/<kbd>D</kbd></td><td>Rudder port / starboard</td></tr>
 <tr><td><kbd>X</kbd></td><td>All stop</td></tr>
-<tr><td><kbd>E</kbd></td><td>At the helm: tie up at a harbour, or <b>stand up and walk the deck</b></td></tr>
+<tr><td><kbd>E</kbd> / <kbd>G</kbd></td><td>At the helm: <kbd>E</kbd> ties up at a harbour, or <b>stands up to walk the deck</b> when no harbour is near; <kbd>G</kbd> always goes on deck</td></tr>
 <tr><td colspan="2" class="dim">On deck: <kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> use winch, hauler, gutting table, bilge pump, searchlight, helm · <kbd>V</kbd> first person. Hold on in heavy seas!</td></tr>
 <tr><td><kbd>Q</kbd></td><td>Sound the horn (at the helm)</td></tr>
 <tr><td><kbd>F</kbd></td><td>Cast / reel in handline (boat stopped)</td></tr>
@@ -201,7 +201,7 @@ export class Hud {
     if (crewPrompt) prompt = crewPrompt;
     else if (!atHelm && rod.state === 'bite') prompt = '<kbd>SPACE</kbd> STRIKE!';
     else if (!atHelm) prompt = '';
-    else if (!g.docked && port) prompt = `<kbd>E</kbd> Tie up at ${port.name}`;
+    else if (!g.docked && port) prompt = `<kbd>E</kbd> Tie up at ${port.name} · <kbd>G</kbd> Go on deck`;
     else if (near && near.dist < HAUL_RANGE) prompt = `<kbd>${near.gear.kind === 'pots' ? 'P' : 'L'}</kbd> Haul ${near.gear.kind === 'pots' ? 'pot' : 'longline'} (soaked ${near.gear.soak.toFixed(1)} h)`;
     else if (rod.state === 'bite') prompt = '<kbd>SPACE</kbd> STRIKE!';
     else if (rod.state === 'reeling') prompt = `Fighting a ${rod.species ? speciesById(rod.species.id).name : 'fish'} — hold <kbd>SPACE</kbd>, ease off when tension is high`;
