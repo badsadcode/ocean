@@ -221,13 +221,15 @@ export class Boat {
       b.pointVelocity(p, vel);
       const vn = vel.dot(n);
       if (-vn > this.lastImpact) this.lastImpact = -vn;
-      const k = this.totalMass * 400;
-      const c = this.totalMass * 40;
-      const fn = Math.max(0, k * Math.min(pen, 1.5) - c * vn);
+      // Stiff enough to stop a boat at full speed within a metre or two,
+      // capped so a deeply embedded hull is eased out instead of launched.
+      const k = this.totalMass * 150;
+      const c = this.totalMass * 25;
+      const fn = Math.min(this.totalMass * 40, Math.max(0, k * Math.min(pen, 0.6) - c * vn));
       this.f.copy(n).multiplyScalar(fn);
       // Friction: scraping along rock bleeds speed quickly.
       const vt = vel.clone().addScaledVector(n, -vn);
-      this.f.addScaledVector(vt, -this.totalMass * 3);
+      this.f.addScaledVector(vt, -this.totalMass * 2);
       b.applyForceAt(this.f, p);
     }
   }

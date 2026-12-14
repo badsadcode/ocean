@@ -76,6 +76,7 @@ export class Game {
 
   private last = performance.now();
   private saveTimer = 60;
+  private beachedTime = 0;
   private fpsAcc = 0;
   private fpsFrames = 0;
   fps = 60;
@@ -408,6 +409,13 @@ export class Game {
       this.hud.toast(`CRUNCH! Hull damage +${dmg.toFixed(0)}% (now ${p.damage.toFixed(0)}%).`, 'warn');
       this.hud.shake(Math.min(1, impact / 5));
     }
+    // Hard aground (keel well above the water, sitting on land) for a while → rescue.
+    if (this.world.heightAt(pos.x, pos.z) > pos.y - p.boat.hullDepth * 0.2) this.beachedTime += simDt;
+    else this.beachedTime = 0;
+    if (this.beachedTime > 6) {
+      this.beachedTime = 0;
+      this.rescue('Hard aground! The coastguard dragged you off.');
+    }
     if (p.damage >= 100) {
       p.lots = [];
       p.goods = {};
@@ -479,7 +487,7 @@ export class Game {
       this.fleet.restore(d.npcs);
       this.waypoint = d.waypoint;
       this.spawnBoat();
-      if (d.docked) this.mooreAt(this.world.port(d.docked));
+      if (d.docked || this.world.heightAt(d.pos.x, d.pos.z) > -2) this.mooreAt(this.world.port(d.docked ?? this.player.homePort));
       else this.boat.placeAt(d.pos.x, d.pos.z, d.pos.heading, this.waves);
       this.hud.toast(`Welcome back, skipper. Day ${this.day}.`, 'info');
       return true;

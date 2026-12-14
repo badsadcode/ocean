@@ -75,6 +75,16 @@ describe('Boat physics', () => {
     expect(Math.abs(p.y)).toBeLessThan(15);
   });
 
+  it('a hull embedded in land is eased out, not launched', () => {
+    const waves = calm();
+    const hill = { heightAt: (x: number) => 3 + x * 0.2 };
+    const boat = new Boat(BOATS[1]);
+    boat.placeAt(0, 0, 0, waves);
+    let maxSpeed = 0;
+    for (let i = 0; i < 60 * 5; i++) { boat.step(DT, waves, hill); maxSpeed = Math.max(maxSpeed, boat.body.velocity.length()); }
+    expect(maxSpeed).toBeLessThan(8);
+  });
+
   it('runs aground instead of driving through an island', () => {
     const waves = calm();
     const wall = { heightAt: (_x: number, z: number) => (z > 60 ? 5 : -50) };
