@@ -143,7 +143,7 @@ void main() {
 
   // Sun glitter: tight highlight + broad sheen.
   vec3 L = normalize(uSunDir);
-  float sunUp = smoothstep(-0.05, 0.08, L.y);
+  float sunUp = smoothstep(0.0, 0.08, L.y);
   float rl = max(dot(R, L), 0.0);
   vec3 spec = uSunColor * (pow(rl, 900.0) * 60.0 + pow(rl, 90.0) * 1.2) * sunUp;
 
@@ -153,8 +153,8 @@ void main() {
   float crestH = clamp(vCrest / max(uHs * 0.5, 0.15), 0.0, 1.5);
   float back = pow(max(dot(V, -vec3(L.x, 0.0, L.z) + vec3(0.0, 0.3, 0.0)), 0.0), 3.0);
   float sss = (0.25 + crestH * 0.9) * (0.4 + back) * max(L.y, 0.0);
-  body += uScatterColor * sss * (1.0 - 0.6 * N.y) * 1.2;
-  body += uScatterColor * 0.06 * max(dot(N, L), 0.0);
+  body += uScatterColor * uSunColor * sss * (1.0 - 0.6 * N.y) * 1.2;
+  body += uScatterColor * uSunColor * 0.06 * max(dot(N, L), 0.0);
 
   vec3 col = mix(body, refl, F) + spec * (1.0 - 0.5 * uFoamAmount);
 

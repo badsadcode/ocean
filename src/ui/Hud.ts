@@ -31,6 +31,7 @@ const HELP = `
 <tr><td><kbd>Z</kbd></td><td>Autopilot to waypoint</td></tr>
 <tr><td><kbd>T</kbd></td><td>Time warp ×1/×2/×4/×8</td></tr>
 <tr><td><kbd>R</kbd></td><td>Radio for a tow (when out of fuel / badly damaged)</td></tr>
+<tr><td><kbd>K</kbd></td><td>Sound on / off</td></tr>
 <tr><td>Mouse</td><td>Drag to look around, wheel to zoom</td></tr>
 </table>
 <p>Fish rots. Ice slows that down a lot. Every port pays differently, and prices

@@ -157,15 +157,22 @@ export class WorldView {
       }
 
       // --- lighthouse on the pier head --------------------------------------------
-      const lx = port.shoreX + dx * (pierLen - 17) + dz * 9, lz = port.shoreZ + dz * (pierLen - 17) - dx * 9;
+      // Lighthouse ashore, on the opposite side of the pier root from the berth.
+      let lx = port.shoreX, lz = port.shoreZ;
+      for (let back = 6; back < 80; back += 4) {
+        lx = port.shoreX - dx * back + dz * 16;
+        lz = port.shoreZ - dz * back - dx * 16;
+        if (this.world.heightAt(lx, lz) > 1.2) break;
+      }
+      const ly = Math.max(0, this.world.heightAt(lx, lz));
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6 }));
-      tower.position.set(lx, 9.5, lz);
+      tower.position.set(lx, ly + 9.5, lz);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.75, 3, 12), new THREE.MeshStandardMaterial({ color: 0xb3261e }));
-      band.position.set(lx, 10, lz);
+      band.position.set(lx, ly + 10, lz);
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), this.lampMaterial);
-      lamp.position.set(lx, 18.6, lz);
+      lamp.position.set(lx, ly + 18.6, lz);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3, 2, 12), new THREE.MeshStandardMaterial({ color: 0x55504a }));
-      base.position.set(lx, 1.5, lz);
+      base.position.set(lx, ly + 1.5, lz);
       for (const o of [tower, band, lamp, base]) { o.castShadow = true; this.group.add(o); }
     }
 

@@ -92,7 +92,7 @@ const C = (hex: string) => new THREE.Color(hex);
 // Palettes (sRGB hex → linear via THREE.Color).
 const DAY = { zenith: C('#2f6fc4'), horizon: C('#b9d4ea'), sun: C('#fff3e0') };
 const DUSK = { zenith: C('#2b3a6b'), horizon: C('#f2955a'), sun: C('#ff9a4d') };
-const NIGHT = { zenith: C('#03060f'), horizon: C('#0b1424'), sun: C('#8fa6c8') };
+const NIGHT = { zenith: C('#08122a'), horizon: C('#1c2b45'), sun: C('#9fb6d8') };
 const STORM = { zenith: C('#3c434c'), horizon: C('#6e767e') };
 
 export class SkySystem {
@@ -101,6 +101,9 @@ export class SkySystem {
   readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x1d3340, 0.8);
   readonly sunDir = new THREE.Vector3(0, 1, 0);
   readonly sunColor = new THREE.Color();
+  /** Dominant light for water glitter: the sun by day, the moon by night. */
+  readonly lightDir = new THREE.Vector3(0, 1, 0);
+  readonly lightColor = new THREE.Color();
   readonly fogColor = new THREE.Color();
   readonly fog = new THREE.FogExp2(0xffffff, 0.00004);
   readonly material: THREE.ShaderMaterial;
@@ -193,13 +196,19 @@ export class SkySystem {
       this.sun.position.copy(this.sunDir).multiplyScalar(200);
     } else {
       this.sun.color.copy(NIGHT.sun);
-      this.sun.intensity = 0.35 * dim;
+      this.sun.intensity = 0.9 * dim;
       this.sun.position.copy(this.sunDir).multiplyScalar(-200);
       this.sun.position.y = Math.abs(this.sun.position.y) + 40;
     }
+    // Glitter light: blend sun → moon through twilight.
+    const moonDir = this.sunDir.clone().negate();
+    if (moonDir.y < 0.15) moonDir.y = 0.15;
+    moonDir.normalize();
+    this.lightDir.copy(moonDir).lerp(this.sunDir, sunUp).normalize();
+    this.lightColor.copy(NIGHT.sun).multiplyScalar(0.35 * dim).lerp(this.sunColor.clone().multiplyScalar(dim * 0.6 + 0.4), sunUp);
     this.hemi.color.copy(zen).lerp(hor, 0.5).multiplyScalar(1.6);
     this.hemi.groundColor.set(0x0a1e28).multiplyScalar(0.3 + 0.7 * day);
-    this.hemi.intensity = (0.25 + 1.0 * day) * (1 - storm * 0.3);
+    this.hemi.intensity = (0.55 + 0.7 * day) * (1 - storm * 0.3);
   }
 
   /** Keep sky & shadow camera centred on the player; refresh reflections. */

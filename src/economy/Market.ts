@@ -52,7 +52,7 @@ export class PortMarket {
   constructor(readonly port: PortDef, r: Rng) {
     this.fishCap = SIZE_FISH_CAP[port.size];
     this.goodsCap = SIZE_GOODS_CAP[port.size];
-    for (const sp of SPECIES) this.fishStock[sp.id] = this.fishCap * r.range(0.1, 0.5);
+    for (const sp of SPECIES) this.fishStock[sp.id] = this.fishCap * r.range(0.12, 0.45);
     for (const c of COMMODITIES) this.goodsStock[c.id] = this.goodsEquilibrium(c.id) * r.range(0.7, 1.3);
   }
 
@@ -87,7 +87,8 @@ export class Economy {
     const sp = speciesById(speciesId);
     const demand = m.port.fishDemand[speciesId] ?? 1;
     const sat = (m.fishStock[speciesId] + extraKg) / m.fishCap;
-    const supply = clamp(1.35 - 0.75 * sat, 0.25, 1.45);
+    // Equilibrium stock (25% of capacity) → exactly the base price.
+    const supply = clamp(1.2 - 0.8 * sat, 0.25, 1.45);
     return sp.price * demand * supply * this.eventMult(portId, speciesId);
   }
 

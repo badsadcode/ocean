@@ -68,7 +68,7 @@ export class ChaseCamera {
 
   constructor(readonly camera: THREE.PerspectiveCamera) {}
 
-  update(dt: number, input: Input, focus: THREE.Vector3, heading: number, boatLength: number, waterHeightAt: (x: number, z: number) => number) {
+  update(dt: number, input: Input, focus: THREE.Vector3, heading: number, boatLength: number, waterHeightAt: (x: number, z: number) => number, terrainAt?: (x: number, z: number) => number) {
     this.yaw -= input.dragX * 0.005;
     this.pitch = clamp(this.pitch + input.dragY * 0.004, -0.05, 1.35);
     const minD = boatLength * 1.6, maxD = boatLength * 12 + 60;
@@ -86,9 +86,13 @@ export class ChaseCamera {
       this.target.y + Math.sin(this.pitch) * this.distance + boatLength * 0.25,
       this.target.z + Math.cos(a) * cp * this.distance,
     );
-    // Never dip under the waves.
+    // Never dip under the waves or into hillsides.
     const w = waterHeightAt(c.x, c.z);
     if (c.y < w + 1.2) c.y = w + 1.2;
+    if (terrainAt) {
+      const t = terrainAt(c.x, c.z);
+      if (c.y < t + 2.5) c.y = t + 2.5;
+    }
     this.camera.lookAt(this.target.x, this.target.y + boatLength * 0.15, this.target.z);
   }
 

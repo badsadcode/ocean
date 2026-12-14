@@ -105,3 +105,39 @@ describe('Player & fishing', () => {
     expect(p.fishKg()).toBeGreaterThan(5);
   });
 });
+
+describe('Trawling', () => {
+  it('fills the net while towing over a good ground, depletes the stock, and hauls into the hold', () => {
+    const pop = new FishPopulation(world);
+    const p = new Player();
+    p.boatId = 'cutter';
+    const f = new Fishing(pop, p, rng(2).next);
+    const r = rng(9);
+    let spot: { x: number; z: number; depth: number } | null = null;
+    for (let i = 0; i < 20000 && !spot; i++) {
+      const x = r.range(-20000, 20000), z = r.range(-20000, 20000);
+      const depth = world.depthAt(x, z);
+      if (depth > 30 && pop.totalDensity(x, z, 12, 'trawl') > 1) spot = { x, z, depth };
+    }
+    expect(spot).not.toBeNull();
+    const ctx = { ...spot!, speed: 3, hour: 12 };
+    const stock0 = pop.stockAt(ctx.x, ctx.z);
+    expect(f.toggleTrawl(ctx)).toMatch(/Net shot/);
+    for (let i = 0; i < 60 * 120; i++) f.update(1 / 60, 1 / 7200, 1, ctx);
+    expect(f.netKg).toBeGreaterThan(200);
+    expect(pop.stockAt(ctx.x, ctx.z)).toBeLessThan(stock0);
+    expect(f.toggleTrawl(ctx)).toMatch(/Net hauled/);
+    expect(p.fishKg()).toBeGreaterThan(200);
+  });
+
+  it('snags and tears in shallow water', () => {
+    const pop = new FishPopulation(world);
+    const p = new Player();
+    p.boatId = 'cutter';
+    const f = new Fishing(pop, p, rng(2).next);
+    f.toggleTrawl({ x: 0, z: 0, speed: 3, hour: 12, depth: 50 });
+    const msgs = f.update(1 / 60, 0, 1, { x: 0, z: 0, speed: 3, hour: 12, depth: 5 });
+    expect(msgs.join()).toMatch(/snagged/);
+    expect(p.damage).toBeGreaterThan(0);
+  });
+});

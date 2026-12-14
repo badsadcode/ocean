@@ -27,6 +27,7 @@ import { SPECIES } from '../fishing/Species';
 import { Hud } from '../ui/Hud';
 import { PortMenu } from '../ui/PortMenu';
 import { MapView } from '../ui/MapView';
+import { SoundScape } from './Audio';
 
 /** Game seconds per real second. A full day lasts 48 real minutes. */
 export const TIME_SCALE = 30;
@@ -71,6 +72,7 @@ export class Game {
   readonly hud: Hud;
   readonly portMenu: PortMenu;
   readonly mapView: MapView;
+  readonly sound = new SoundScape();
 
   private last = performance.now();
   private saveTimer = 60;
@@ -244,6 +246,7 @@ export class Game {
       else this.hud.toggleHelp(false);
     }
     if (inp.wasPressed('h')) this.hud.toggleHelp();
+    if (inp.wasPressedRaw('k')) { this.sound.setMuted(!this.sound.muted); this.msg(this.sound.muted ? 'Sound off.' : 'Sound on.'); }
     if (menuOpen) return;
 
     if (!this.docked) {
@@ -339,7 +342,7 @@ export class Game {
     this.effects.update(simDt);
     this.gearView.update(this.player, this.fishing, this.boat, this.realTime);
 
-    this.chase.update(dt, this.input, bp, this.boat.heading, this.player.boat.length, (x, z) => this.waves.heightAt(x, z));
+    this.chase.update(dt, this.input, bp, this.boat.heading, this.player.boat.length, (x, z) => this.waves.heightAt(x, z), (x, z) => this.world.heightAt(x, z));
     this.sky.update(this.hourOfDay, this.weather.cloud, this.weather.storm, this.weather.windDir, this.realTime);
     this.sky.follow(this.renderer, this.camera, bp, dt);
     this.worldView.setNight(this.sky.night);
@@ -347,6 +350,7 @@ export class Game {
     this.syncOceanLighting();
 
     this.hud.update(dt);
+    this.sound.update(this.weather.windSpeed, this.waves.significantHeight, this.boat.throttle, this.boat.engineOn, this.player.boat.length);
     if (this.mapView.isOpen) this.mapView.draw();
     if (this.portMenu.isOpen) this.portMenu.tick(dt);
 
@@ -429,13 +433,13 @@ export class Game {
 
   private syncOceanLighting() {
     const u = this.ocean.material.uniforms;
-    u.uSunDir.value.copy(this.sky.sunDir);
-    u.uSunColor.value.copy(this.sky.sunColor);
+    u.uSunDir.value.copy(this.sky.lightDir);
+    u.uSunColor.value.copy(this.sky.lightColor);
     u.uFogColor.value.copy(this.sky.fogColor);
     u.uFogDensity.value = this.sky.fog.density;
     const night = this.sky.night;
     u.uEnvIntensity.value = 1 - this.weather.storm * 0.2;
-    u.uDeepColor.value.setRGB(0.004 + 0.01 * (1 - night), 0.03 * (1 - night * 0.8), 0.06 * (1 - night * 0.8));
+    u.uDeepColor.value.setRGB(0.004 + 0.01 * (1 - night), 0.03 * (1 - night * 0.6), 0.06 * (1 - night * 0.5));
     // Storm seas are grey-green and murky.
     u.uDeepColor.value.lerp(new THREE.Color(0.02, 0.035, 0.035), this.weather.storm * 0.6);
   }

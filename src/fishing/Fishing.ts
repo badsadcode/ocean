@@ -79,7 +79,7 @@ export class Fishing {
       const list = this.pop.densities(ctx.x, ctx.z, ctx.hour, 'rod');
       const dens = list.reduce((a, b) => a + b.d, 0);
       // Bites are a Poisson process; time warp speeds them up too.
-      if (this.rand() < dt * timeScale * 0.06 * dens) {
+      if (this.rand() < dt * timeScale * 0.09 * dens) {
         const sp = this.pop.pick(list, this.rand());
         if (sp) {
           r.species = sp;
