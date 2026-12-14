@@ -2,7 +2,7 @@
 // This file runs inside a BadCharacters checkout, not in this repo:
 //   cp tools/skipper.badcharacters.ts ../badcharacters/tools/skipper.ts
 //   cd ../badcharacters && npx tsx tools/skipper.ts out export stocky 7
-//   cp out/skipper.glb out/skipper.badchar.json ../ocean/public/models/
+//   cp out/skipper.glb out/skipper.badchar.json ../ocean/src/assets/models/
 // `... out list` prints every clip the generator can make.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { randomRecipe } from '../src/core/recipe';

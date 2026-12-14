@@ -551,7 +551,11 @@ export class Game {
   }
 
   resetSave() {
-    localStorage.removeItem(SAVE_KEY);
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      /* storage blocked (sandboxed page): nothing to clear */
+    }
     location.reload();
   }
 }

@@ -8,13 +8,12 @@
 // tolerate being petted (which is good luck, up to a point).
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../core/models';
 import { wrapAngle } from '../core/math';
 import type { Game } from '../core/Game';
 import { collideDeck, deckFree, type DeckLayout } from './DeckLayout';
 
 export const CAT_NAME = 'Haddock';
-const MODEL_URL = `${import.meta.env.BASE_URL}models/ship-cat.glb`;
 const RADIUS = 0.2;
 const SCALE = 1.15;
 const STROLL = 0.45, HURRY = 1.3; // m/s
@@ -52,7 +51,7 @@ export class ShipCat {
 
   constructor(private g: Game) {
     g.scene.add(this.group);
-    new GLTFLoader().load(MODEL_URL, (gltf) => {
+    loadModel('cat').then((gltf) => {
       const model = gltf.scene;
       model.scale.setScalar(SCALE);
       model.traverse((o) => {
@@ -76,7 +75,7 @@ export class ShipCat {
       if (!this.clipSpeed.get('Trot')) this.clipSpeed.set('Trot', 0.876 * SCALE);
       else this.clipSpeed.set('Trot', this.clipSpeed.get('Trot')! * SCALE);
       this.play('Sit', 0);
-    }, undefined, () => {
+    }, () => {
       // No model, no cat. The boat sails on, sadly.
       this.group.visible = false;
     });

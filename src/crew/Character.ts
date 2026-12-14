@@ -1,13 +1,13 @@
 // The skipper: a fisherman in yellow oilskins, a sou'wester and wellies.
 //
 // The real model is a BadCharacters export (badsadcode/badcharacters, recipe in
-// public/models/skipper.badchar.json; regenerate with tools/skipper.badcharacters.ts):
+// src/assets/models/skipper.badchar.json; regenerate with tools/skipper.badcharacters.ts):
 // a skinned, Unity-named rig with the clips we need (sailor's rolling walk, run,
 // swim, float, winch cranking, pot throwing, gutting, pumping, rod work). Until it loads (or if it can't), a figure built from simple
 // shapes stands in, animated by hand. Pivot is at the feet; the character faces +Z.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../core/models';
 
 export type Pose = 'idle' | 'walk' | 'work' | 'helm' | 'swim';
 /** What the hands are busy with (picks the clip within a pose). */
@@ -15,7 +15,6 @@ export type Activity = 'gut' | 'pump' | 'rod' | 'reel' | 'stagger' | null;
 /** One-off gestures that play once over whatever the pose is. */
 export type Gesture = 'crank' | 'throw' | 'pet' | 'cast';
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/skipper.glb`;
 /** Ground speed each locomotion clip covers at timeScale 1 (m/s), measured from the foot plants. */
 const CLIP_SPEED: Record<string, number> = { WalkHeavy: 0.758, Run: 3.278, WalkDrunk: 0.877, Swim: 1.0 };
 const GESTURE_CLIP: Record<Gesture, { clip: string; seconds: number }> = {
@@ -106,9 +105,10 @@ export class Character {
     this.rod.rotation.x = -Math.PI / 2;
     this.hand.add(this.rod);
 
-    new GLTFLoader().load(MODEL_URL, (gltf) => this.useModel(gltf.scene, gltf.animations), undefined, () => {
-      /* keep the stand-in */
-    });
+    loadModel('skipper').then(
+      (gltf) => this.useModel(gltf.scene, gltf.animations),
+      (e) => console.warn('skipper model failed, keeping the stand-in', e),
+    );
   }
 
   private useModel(model: THREE.Object3D, clips: THREE.AnimationClip[]) {
