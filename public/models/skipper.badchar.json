@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "name": "The Skipper",
+  "seed": 7,
+  "style": "stocky",
+  "theme": "casual",
+  "body": {
+    "race": "human",
+    "shape": {},
+    "height": 1.8,
+    "gender": 0.829,
+    "muscle": 0.55,
+    "fat": 0.35,
+    "headScale": 0.987,
+    "roundness": 0.318,
+    "legLength": -0.275,
+    "skin": "#e8b896"
+  },
+  "face": {
+    "eyes": "square",
+    "iris": "#2a2a2a",
+    "mouth": "open",
+    "brows": "none",
+    "browColor": "#1a1a1a",
+    "blush": false,
+    "nose": true,
+    "ears": true
+  },
+  "outfit": {
+    "hair": {
+      "id": "none",
+      "color": "#5a4030",
+      "color2": "#222222"
+    },
+    "beard": {
+      "id": "full",
+      "color": "#6b4a32",
+      "color2": "#222222"
+    },
+    "head": {
+      "id": "slouch",
+      "color": "#f2c230",
+      "color2": "#f2c230"
+    },
+    "mask": {
+      "id": "none",
+      "color": "#000",
+      "color2": "#222222"
+    },
+    "top": {
+      "id": "coat",
+      "color": "#f2c230",
+      "color2": "#3a3a3a"
+    },
+    "bottom": {
+      "id": "pants",
+      "color": "#f2c230",
+      "color2": "#3a3a3a"
+    },
+    "legs": {
+      "id": "none",
+      "color": "#000",
+      "color2": "#222222"
+    },
+    "feet": {
+      "id": "tallboots",
+      "color": "#2c3a2c",
+      "color2": "#1a1a1a"
+    },
+    "hands": {
+      "id": "gloves",
+      "color": "#e06a20",
+      "color2": "#e06a20"
+    },
+    "armor": {
+      "id": "none",
+      "color": "#000",
+      "color2": "#222222"
+    },
+    "belt": {
+      "id": "none",
+      "color": "#000",
+      "color2": "#222222"
+    },
+    "back": {
+      "id": "none",
+      "color": "#000",
+      "color2": "#222222"
+    },
+    "neck": {
+      "id": "scarf",
+      "color": "#2a3f6a",
+      "color2": "#2a3f6a"
+    },
+    "prop": {
+      "id": "none",
+      "color": "#000",
+      "color2": "#222222"
+    }
+  },
+  "rig": {
+    "restPose": "T"
+  },
+  "mesh": {
+    "detail": "medium",
+    "shading": "smooth",
+    "morphs": true,
+    "clips": [
+      "Run",
+      "Swim",
+      "Craft",
+      "IdleNatural",
+      "Float",
+      "WalkDrunk",
+      "WalkHeavy",
+      "IdleConfident",
+      "Saw",
+      "FishCast",
+      "FishIdle",
+      "FishReel",
+      "DropAnchor",
+      "RaiseAnchor",
+      "SearchLow"
+    ]
+  }
+}

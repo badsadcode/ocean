@@ -10,14 +10,14 @@
 import * as THREE from 'three';
 import { clamp, wrapAngle } from '../core/math';
 import type { Game } from '../core/Game';
-import { Character, type Pose } from './Character';
+import { Character, type Activity, type Pose } from './Character';
 import { collideDeck, type Station, type StationId } from './DeckLayout';
 import { HAUL_RANGE } from '../fishing/Fishing';
 
 export type CrewMode = 'helm' | 'walk' | 'overboard';
 
 const RADIUS = 0.28;
-const WALK = 2.0, RUN = 4.0, SWIM = 1.3;
+const WALK = 1.2, RUN = 3.2, SWIM = 1.3;
 const HYPOTHERMIA_S = 120;
 /** Deck tilt (as horizontal gravity, m/s²) your boots can hold against (~13°). */
 const GRIP = 2.2;
@@ -44,6 +44,8 @@ export class Crew {
   camDist = 5.5;
   private prevBoatVel = new THREE.Vector3();
   private pose: Pose = 'helm';
+  /** Losing footing this frame (deck tilt / lurch beyond grip). */
+  private staggering = false;
   private warned = 0;
 
   constructor(private g: Game) {
@@ -126,7 +128,14 @@ export class Crew {
       ch.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.facing));
     }
     const speed = this.vel.length();
-    this.character.animate(dt, this.pose, speed, g.realTime);
+    const rod = g.fishing.rod;
+    const rodOut = this.mode === 'walk' && rod.state !== 'idle';
+    let act: Activity = null;
+    if (this.using === 'pump') act = 'pump';
+    else if (this.using === 'gutting') act = 'gut';
+    else if (this.staggering) act = 'stagger';
+    else if (rodOut) act = rod.state === 'reeling' && rod.holding ? 'reel' : 'rod';
+    this.character.animate(dt, this.pose, speed, g.realTime, act, rodOut);
     ch.visible = !(this.mode !== 'helm' && (this.firstPerson || this.inWheelhouse()));
   }
 
@@ -156,6 +165,7 @@ export class Crew {
     // Apparent horizontal force = gravity's deck component − boat acceleration.
     const sx = gl.x - acc.x * 0.6, sz = gl.z - acc.z * 0.6;
     const sh = Math.hypot(sx, sz);
+    this.staggering = sh > GRIP + 0.4;
     if (sh > GRIP) {
       const k = (sh - GRIP) / sh;
       this.vel.x += sx * k * dt * 1.6;
@@ -191,7 +201,11 @@ export class Crew {
     // The cat wins over a machine if it's the closer of the two.
     const cat = g.cat;
     this.petting = cat.canPet(this.local) && (!this.near || Math.hypot(cat.local.x - this.local.x, cat.local.z - this.local.z) < bd);
-    if (this.petting && !busy && inp.wasPressed('e')) g.hud.toast(cat.pet());
+    if (this.petting && !busy && inp.wasPressed('e')) {
+      g.hud.toast(cat.pet());
+      this.facing = Math.atan2(cat.local.x - this.local.x, cat.local.z - this.local.z);
+      this.character.gestureOnce('pet');
+    }
     else if (this.near && inp.wasPressed('e')) this.interact(this.near);
     if (this.using && this.near) this.facing += wrapAngle(this.near.facing - this.facing) * (1 - Math.exp(-dt * 8));
   }
@@ -205,7 +219,10 @@ export class Crew {
         this.light = !this.light;
         g.hud.toast(this.light ? 'Searchlight on.' : 'Searchlight off.');
         break;
-      case 'winch': g.hud.toast(g.fishing.toggleTrawl(ctx)); break;
+      case 'winch':
+        g.hud.toast(g.fishing.toggleTrawl(ctx));
+        this.character.gestureOnce('crank');
+        break;
       case 'hauler': {
         const near = g.fishing.nearestGear(ctx.x, ctx.z);
         const t = g.player.boat;
@@ -214,7 +231,10 @@ export class Crew {
         else if (ctx.depth > 90 && t.gear.includes('longline')) kind = 'longline';
         const before = g.player.gear.length;
         g.hud.toast(g.fishing.potsOrLine(kind, ctx));
-        if (g.player.gear.length !== before) this.hauler = 0;
+        if (g.player.gear.length !== before) {
+          this.hauler = 0;
+          this.character.gestureOnce('throw');
+        }
         break;
       }
       case 'pump':
@@ -263,7 +283,7 @@ export class Crew {
     // Waves carry you (orbital motion) and the wind drifts you.
     this.world.x += (this.vel.x + s.vx * 0.8) * dt;
     this.world.z += (this.vel.y + s.vz * 0.8) * dt;
-    this.world.y = s.height - 0.25;
+    this.world.y = s.height - this.character.waterline;
     // Don't swim through the hull.
     const lp = this.g.boat.body.position;
     const local = this.world.clone().sub(lp).applyQuaternion(this.g.boat.body.quaternion.clone().invert());

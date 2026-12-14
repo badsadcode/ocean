@@ -277,7 +277,10 @@ export class Game {
     }
 
     const ctx = this.ctx();
-    if (inp.wasPressed('f')) this.msg(this.fishing.toggleRod(ctx));
+    if (inp.wasPressed('f')) {
+      this.msg(this.fishing.toggleRod(ctx));
+      if (this.fishing.rod.state === 'cast' && this.crew.mode === 'walk') this.crew.character.gestureOnce('cast');
+    }
     if (inp.wasPressed(' ')) this.msg(this.fishing.setReel(true));
     if (inp.wasReleased(' ')) this.fishing.setReel(false);
     // Skipper's shortcuts from the helm (on foot, walk to the machines instead).
@@ -372,7 +375,7 @@ export class Game {
       this.effects.emitBoat(simDt, n.mesh.group.position, nf, n.speed, n.type.length, n.type.beam, wet, n.speed > 0.5 ? 0.6 : 0);
     }
     this.effects.update(simDt);
-    const rodTip = this.crew.mode === 'walk' ? this.crew.character.hand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.2, 0)) : undefined;
+    const rodTip = this.crew.mode === 'walk' ? this.crew.character.rodTipWorld(new THREE.Vector3()) : undefined;
     this.gearView.update(this.player, this.fishing, this.boat, this.realTime, rodTip);
 
     if (this.crew.mode === 'helm') {
